@@ -3,6 +3,24 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-33: Mock screens (Today, Plan, Trends)
+
+**Added:**
+
+- Today (`/`): readiness hero, overnight metrics, signals, resting HR chart, all from `src/mock/screens.ts`
+- Plan (`/plan`): week strip driven by `?day=`, suggested swap, selected-day card, week load bars
+- Trends (`/trends`): range picker driven by `?range=7D|30D|90D|1Y`, HRV, VO₂max, training load, resting HR, activities
+- `src/components/chart-geometry.ts`: pure SVG geometry for line and bar charts (unit-tested)
+- `src/components/mock-charts.tsx`, `mock-ui.tsx`: server-rendered charts and card chrome, no client JS
+- Tab bar enables Plan and Trends. Coach stays disabled until GC-12.
+
+**Gotchas:**
+
+- Mock data lives in `src/mock/`, not `fixtures/`: `fixtures/` is gitignored for personal exports, and the ticket's `test/fixtures/` path does not exist here
+- Every screen says "Sample data" in the footer. Replace with real API data in GC-12 and sync work
+- Filter state is in the URL (`?day=`, `?range=`), so the screens stay server components
+- The mockup's "212 min" week header does not match its own day data (270 min). The screen computes totals from the days
+
 ## GC-35: Refactoring according to linters
 
 **Added:**

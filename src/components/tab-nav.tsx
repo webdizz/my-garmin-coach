@@ -7,8 +7,8 @@ import type { ReactNode } from 'react';
 /** Screens that exist. Others are shown disabled until their ticket lands. */
 const TABS = [
   { label: 'Today', href: '/', enabled: true, icon: <TodayIcon /> },
-  { label: 'Plan', href: '/plan', enabled: false, icon: <PlanIcon /> },
-  { label: 'Trends', href: '/trends', enabled: false, icon: <TrendsIcon /> },
+  { label: 'Plan', href: '/plan', enabled: true, icon: <PlanIcon /> },
+  { label: 'Trends', href: '/trends', enabled: true, icon: <TrendsIcon /> },
   { label: 'Coach', href: '/coach', enabled: false, icon: <CoachIcon /> },
   { label: 'You', href: '/you', enabled: true, icon: <YouIcon /> },
 ] as const;

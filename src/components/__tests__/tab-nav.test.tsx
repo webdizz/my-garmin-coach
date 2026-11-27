@@ -13,8 +13,10 @@ describe('TabNav', () => {
     render(<TabNav />);
     expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('href', '/you');
-    expect(screen.getByText('Plan')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('link', { name: 'Plan' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Plan' })).toHaveAttribute('href', '/plan');
+    expect(screen.getByRole('link', { name: 'Trends' })).toHaveAttribute('href', '/trends');
+    expect(screen.getByText('Coach')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('link', { name: 'Coach' })).toBeNull();
   });
 
   it('marks the current tab with aria-current', () => {
