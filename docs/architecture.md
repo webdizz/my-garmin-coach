@@ -81,6 +81,6 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 - FIT file parsing library.
 - Passkey (WebAuthn) library and fallback password storage (D7).
 - Weather provider and forecast source for the plan.
-- Readiness score source (see `decisions.md`, question 7).
+- Readiness score: computed in `src/metrics/` (GC-12, see `decisions.md`, question 7). Garmin's training readiness endpoint returns 404.
 
 UI reference: [`ui-mockup.md`](ui-mockup.md).

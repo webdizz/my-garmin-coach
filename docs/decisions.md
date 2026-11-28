@@ -105,7 +105,7 @@ Candidates under evaluation:
 4. Is the Personal API sufficient for body composition and FIT parsing?
 5. Which LLM provider(s), and what data-sharing policy is acceptable for health data?
 6. ~~Login method~~ Resolved in GC-7: passkey only, CLI enrollment for recovery.
-7. Readiness score on Today: use Garmin's own training readiness, or compute one from HRV, sleep and RHR?
+7. ~~Readiness score on Today: use Garmin's own training readiness, or compute one from HRV, sleep and RHR?~~ Resolved in GC-12: compute our own (weighted HRV, resting HR, sleep and load ratio, with every input returned). Garmin's training readiness endpoint returns 404.
 8. Weather source and forecast horizon for the plan (the mockup assumes a 6-hourly re-check).
 9. Monday summary: generated automatically at 07:00, or on demand?
 10. Per-message and per-week token budget for the coach. Is there a hard cap?

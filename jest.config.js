@@ -26,6 +26,7 @@ const customJestConfig = {
     './src/garmin/': { statements: 87, branches: 81, functions: 82, lines: 88 },
     './src/db/': { statements: 92, branches: 94, functions: 80, lines: 93 },
     './src/sync/': { statements: 82, branches: 67, functions: 78, lines: 87 },
+    './src/metrics/': { statements: 95, branches: 90, functions: 95, lines: 95 },
   },
   modulePathIgnorePatterns: ['<rootDir>/.stryker-tmp/'],
   testMatch: [

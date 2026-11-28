@@ -3,6 +3,23 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-12: Metrics service (baselines, load, readiness, signals)
+
+**Added:** `src/metrics/`, a pure bottom layer with no database, Garmin or UI imports. `computeMetrics(input)` returns baselines (7-day mean before a day, minimum 4 samples), acute/chronic training load (7-day sum over 28-day total / 4, bands at 0.8 / 1.3 / 1.5), a 0-100 weighted readiness score with every input and weight returned, and watch signals (`rhr_up`, `hrv_down`, `rhr_up_hrv_down`, `load_spike`, `sleep_short`). Thresholds and weights live in `READINESS_CONFIG` and `SIGNAL_CONFIG`.
+
+**Gotchas:**
+
+- Readiness and signals are first-guess values, not validated on real data. Retune in the config objects only
+- Baselines and trends exclude the day being judged. Signal baselines end before the judged window
+- `asOf` is always passed in. The module never reads the clock, so DST and time-zone issues stay out of it
+- Activities must be grouped by local day by the caller
+- Missing loads count as `missingLoad`, not 0
+- Every date goes through `src/metrics/dates.ts`, which throws a `RangeError` on anything that is
+  not a real `YYYY-MM-DD` day. One bad string aborts the whole `computeMetrics` call: fail-loud is
+  intended for a pure layer, so the mapping layer that feeds it (Garmin rows to `DailyPoint`,
+  activities grouped by local day) must validate and normalise dates before calling in
+- Not wired into the UI or sync yet. The mock screens still show sample data
+
 ## GC-33: Mock screens (Today, Plan, Trends)
 
 **Added:**
@@ -17,7 +34,7 @@ open the entry for the area you are touching.
 **Gotchas:**
 
 - Mock data lives in `src/mock/`, not `fixtures/`: `fixtures/` is gitignored for personal exports, and the ticket's `test/fixtures/` path does not exist here
-- Every screen says "Sample data" in the footer. Replace with real API data in GC-12 and sync work
+- Every screen says "Sample data" in the footer. GC-12 supplies the calculations (`src/metrics/`); wiring real data into the screens is separate and waits on the GC-29 tables and a mapping step
 - Filter state is in the URL (`?day=`, `?range=`), so the screens stay server components
 - The mockup's "212 min" week header does not match its own day data (270 min). The screen computes totals from the days
 
