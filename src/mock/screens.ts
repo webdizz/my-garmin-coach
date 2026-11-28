@@ -1,67 +1,11 @@
 /**
- * Sample data for the Today, Plan and Trends screens (GC-33). Hard-coded to match
+ * Sample data for the Plan and Trends screens (GC-33). Today reads stored data (GC-14). Hard-coded to match
  * docs/mockup/index.html. Nothing here comes from Garmin or the database. Each screen shows a
  * "Sample data" note. GC-12 and the sync job replace these with real API responses.
  */
 import { series } from './series';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'accent' | 'neutral';
-
-export const TODAY = {
-  dateLabel: 'Thursday 21 May',
-  pulledAt: '06:42',
-  nextPullAt: '12:00',
-  readiness: 72,
-  readinessLabel: 'good to train',
-  call: {
-    title: 'Easy aerobic run, 45 min, Zone 2',
-    detail: '18:00 slot · 14 °C · dry · wind 9 km/h',
-    why: 'HRV 48 ms is 6% under your 7-day baseline (51 ms), and sleep 7h12 is slightly short. Hard work waits until HRV recovers.',
-  },
-  metrics: [
-    { key: 'hrv', label: 'HRV', value: '48', unit: ' ms', delta: '▼ 3 vs baseline', tone: 'bad' },
-    {
-      key: 'sleep',
-      label: 'Sleep',
-      value: '7h12',
-      unit: '',
-      delta: 'score 81 · deep 1h24',
-      tone: 'ok',
-    },
-    {
-      key: 'rhr',
-      label: 'Resting HR',
-      value: '54',
-      unit: ' bpm',
-      delta: '▲ 2 vs 7d',
-      tone: 'warn',
-    },
-    {
-      key: 'vo2',
-      label: 'VO₂max',
-      value: '52',
-      unit: ' ml/kg/min',
-      delta: '▲ 1 in 30 d',
-      tone: 'ok',
-    },
-  ],
-  signals: [
-    {
-      title: 'Resting HR trending up',
-      tag: 'WATCH',
-      tone: 'warn',
-      body: '52 → 54 bpm over 5 days while HRV fell. Often fatigue or poor sleep. If it continues past a week or you feel unwell, see a clinician. Informational, not medical advice.',
-      action: null,
-    },
-    {
-      title: 'Rain Saturday morning',
-      tag: 'PLAN',
-      tone: 'accent',
-      body: 'Long run on Sat 08:00 has 80% rain. Sun 08:00 is dry. Suggest swapping.',
-      action: { label: 'Review swap', href: '/plan' },
-    },
-  ],
-} as const;
 
 type Intensity = 'easy' | 'hard' | 'rest';
 

@@ -34,6 +34,7 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 ## Typed health tables (GC-29)
 
 - `src/project/` converts stored `raw_json` payloads into typed rows: `daily_metric`, `sleep_night`, `vo2max_reading`, `fitness_age`, `activity`. The sync run projects its own days; `npm run project` repairs or backfills any range.
+- The Today screen (GC-14) reads the typed tables through repos in `src/today/state.ts`, runs `computeMetrics`, and renders from that state. It never imports `src/project`.
 - Dependency rule (`.dependency-cruiser.cjs`): `project` imports `db` and `garmin` only. `db` imports nothing upward. The screens read through repos, never through the converter.
 
 ## Sync job (implemented, GC-9)

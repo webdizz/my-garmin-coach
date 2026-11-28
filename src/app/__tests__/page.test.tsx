@@ -33,9 +33,10 @@ describe('Home page', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('offers a Lock now action', () => {
+  it('renders the request-time shell first; the stored data loads behind Suspense', () => {
+    // The Lock button and the readings are in the async content, so the synchronous shell has neither.
     render(<Home />);
-    expect(screen.getByRole('button', { name: 'Lock now' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lock now' })).toBeNull();
   });
 
   it('shows the expiry banner when the Garmin key is near its date', async () => {

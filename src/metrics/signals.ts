@@ -14,7 +14,8 @@ export const SIGNAL_CONFIG = {
   sleepShortNights: 3,
 } as const;
 
-const INFORMATIONAL_NOTE =
+/** Shown with every signal and on the Today screen. Exported so the UI renders it, never retypes it. */
+export const INFORMATIONAL_NOTE =
   'Informational, not medical advice. If this continues past a week or you feel unwell, see a clinician.';
 
 function ev(

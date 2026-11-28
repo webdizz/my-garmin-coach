@@ -1,0 +1,168 @@
+/** @jest-environment jsdom */
+import { render, screen } from '@testing-library/react';
+import { INFORMATIONAL_NOTE } from '@/metrics/signals';
+import type { TodayState } from '@/today/state';
+import { TodayBody } from '../today-body';
+
+// Synthetic data only. Hand-built states, so the render is tested without the database.
+const rhrValues = [
+  52,
+  53,
+  51,
+  null,
+  54,
+  53,
+  52,
+  52,
+  51,
+  52,
+  53,
+  54,
+  52,
+  52,
+  51,
+  52,
+  53,
+  52,
+  52,
+  51,
+  52,
+  52,
+  53,
+  52,
+  52,
+  51,
+  52,
+  53,
+  54,
+  52,
+];
+
+const full: TodayState = {
+  asOf: '2030-03-10',
+  dateLabel: 'Sunday 10 March',
+  greeting: 'Good afternoon',
+  sync: {
+    state: 'ok',
+    lastSuccessAt: '2030-03-10T09:31:00.000Z',
+    nextPullAt: '2030-03-10T18:00:00.000Z',
+  },
+  readiness: {
+    score: 72,
+    label: 'good to train',
+    reason: null,
+    components: [
+      { name: 'hrv', value: 48, baseline: 51, subScore: 88, weight: 0.4, evidence: [] },
+      { name: 'rhr', value: 54, baseline: 52, subScore: 60, weight: 0.3, evidence: [] },
+      { name: 'sleep', value: 7.2, baseline: null, subScore: 90, weight: 0.3, evidence: [] },
+    ],
+  },
+  baselines: { hrv: null, rhr: null, sleep: null },
+  load: { acute: 0, chronic: 0, ratio: null, band: null, missingLoad: 0, evidence: [] },
+  signals: [
+    {
+      kind: 'rhr_up',
+      severity: 'watch',
+      value: 54,
+      baseline: 52,
+      evidence: [
+        { metric: 'rhr', from: '2030-03-06', to: '2030-03-10', value: 54, unit: 'bpm', n: 5 },
+      ],
+      note: `Resting HR was up. ${INFORMATIONAL_NOTE}`,
+    },
+  ],
+  tiles: {
+    hrv: { value: 48, delta: -3 },
+    sleep: { seconds: 25920, score: 81, deepSeconds: 5040 },
+    rhr: { value: 54, delta: 2 },
+    vo2max: { value: 52.1, sport: 'generic', date: '2030-03-05', delta30d: 1 },
+  },
+  rhr: { values: rhrValues, band: [51, 53], min: 46, max: 60 },
+};
+
+const empty: TodayState = {
+  asOf: '2030-03-10',
+  dateLabel: 'Sunday 10 March',
+  greeting: 'Good morning',
+  sync: { state: 'never', lastSuccessAt: null, nextPullAt: '2030-03-10T09:30:00.000Z' },
+  readiness: {
+    score: null,
+    label: null,
+    components: [],
+    reason: 'Not enough data: 0 of 4 inputs available, need 2.',
+  },
+  baselines: { hrv: null, rhr: null, sleep: null },
+  load: { acute: 0, chronic: 0, ratio: null, band: null, missingLoad: 0, evidence: [] },
+  signals: [],
+  tiles: {
+    hrv: { value: null, delta: null },
+    sleep: { seconds: null, score: null, deepSeconds: null },
+    rhr: { value: null, delta: null },
+    vo2max: { value: null, sport: null, date: null, delta30d: null },
+  },
+  rhr: { values: rhrValues.map(() => null), band: null, min: 0, max: 1 },
+};
+
+describe('TodayBody with stored data', () => {
+  it('shows the readiness score, its inputs and a Why that cites them', () => {
+    render(<TodayBody state={full} />);
+    expect(screen.getByText('72')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Readiness 72 of 100' })).toBeInTheDocument();
+    expect(
+      screen.getByText('HRV 48 ms is 6% under your 7-day baseline (51 ms).', { exact: false })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('7h12', { exact: false }).length).toBeGreaterThan(0);
+  });
+
+  it('shows the overnight tiles with their deltas', () => {
+    render(<TodayBody state={full} />);
+    expect(screen.getByText('▼ 3 ms vs baseline')).toBeInTheDocument();
+    expect(screen.getByText('▲ 2 bpm vs baseline')).toBeInTheDocument();
+    expect(screen.getByText('▲ 1 in 30 d')).toBeInTheDocument();
+    expect(screen.getByText('score 81 · deep 1h24')).toBeInTheDocument();
+  });
+
+  it('shows the signal with its tag, evidence and the not-medical-advice note', () => {
+    render(<TodayBody state={full} />);
+    expect(screen.getByText('Resting HR trending up')).toBeInTheDocument();
+    expect(screen.getByText('WATCH')).toBeInTheDocument();
+    expect(screen.getByText('rhr 54 bpm')).toBeInTheDocument();
+    expect(screen.getAllByText(INFORMATIONAL_NOTE, { exact: false }).length).toBeGreaterThan(0);
+  });
+
+  it('draws the 30-day resting HR chart labelled with its shaded baseline', () => {
+    render(<TodayBody state={full} />);
+    expect(screen.getByRole('img', { name: 'Resting HR, last 30 days' })).toBeInTheDocument();
+    expect(screen.getByText(/shaded: your 7-day range/)).toBeInTheDocument();
+  });
+
+  it('renders the banner and footer slots', () => {
+    render(<TodayBody state={full} banner={<p>Key banner slot</p>} footer={<p>Footer slot</p>} />);
+    expect(screen.getByText('Key banner slot')).toBeInTheDocument();
+    expect(screen.getByText('Footer slot')).toBeInTheDocument();
+  });
+});
+
+describe('TodayBody degraded states', () => {
+  it('labels every missing input and invents no number', () => {
+    render(<TodayBody state={empty} />);
+    expect(screen.getByRole('img', { name: 'Readiness not available' })).toBeInTheDocument();
+    expect(screen.getByText('not enough data')).toBeInTheDocument();
+    expect(
+      screen.getByText('Not enough data: 0 of 4 inputs available, need 2.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('No sync yet. The first pull fills this screen.')).toBeInTheDocument();
+    expect(screen.getByText('No HRV for today yet')).toBeInTheDocument();
+    expect(screen.getByText('No sleep recorded for today yet')).toBeInTheDocument();
+    expect(screen.getByText('No resting HR for today yet')).toBeInTheDocument();
+    expect(screen.getByText('No VO₂max reading yet')).toBeInTheDocument();
+    expect(screen.getByText('No resting HR in the last 30 days.')).toBeInTheDocument();
+    expect(screen.getByText(/Training load ratio not available yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No signals\./)).toBeInTheDocument();
+  });
+
+  it('marks inputs with no data as not weighted', () => {
+    render(<TodayBody state={empty} />);
+    expect(screen.getAllByText('no data yet · not weighted')).toHaveLength(4);
+  });
+});

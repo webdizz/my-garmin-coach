@@ -29,7 +29,7 @@ export function LineChart({
   color = 'accent',
   label,
   ...opts
-}: { data: readonly number[]; color?: ChartColor; label: string } & LineOpts) {
+}: { data: readonly (number | null)[]; color?: ChartColor; label: string } & LineOpts) {
   const g = lineGeometry(data, opts);
   const c = COLORS[color];
   return (
@@ -54,7 +54,7 @@ export function LineChart({
       )}
       <path d={g.area} fill={c} opacity=".07" />
       <path d={g.path} fill="none" stroke={c} strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={g.endX} cy={g.endY} r="4" fill={c} />
+      {g.hasEnd && <circle cx={g.endX} cy={g.endY} r="4" fill={c} />}
     </svg>
   );
 }

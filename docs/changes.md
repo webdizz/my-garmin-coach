@@ -3,6 +3,28 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-14: Today screen on stored data
+
+**Added:**
+
+- `src/today/state.ts`: `getTodayState(db, { running, now })` reads `daily_metric`, `sleep_night`, `activity` and `vo2max_reading` through repos, runs `computeMetrics`, and returns plain data. Strict today: no fallback to an older day
+- `src/today/why.ts`: the "Why" sentence, built from the readiness components with their real values and baselines. No LLM. With no score it returns the readiness reason
+- `src/today/format.ts`: pure formatters (`48 ms`, `7h12`, `▼ 3 ms vs baseline`) and delta tone
+- `src/app/today-body.tsx`: the render, from a `TodayState` only. The page (`src/app/page.tsx`) loads state at request time behind `Suspense`, like the You screen
+- Readiness ring driven by the score. Inputs with no data for today are listed as "not weighted". Signals carry their severity tag and evidence, and the informational note comes from `src/metrics/signals.ts`
+- Resting HR chart: 30 days, gaps kept, axis from the data, the shaded band is the 7-day range
+- `src/components/chart-geometry.ts`: `lineGeometry` takes `(number | null)[]`. Gaps break the path, and min/max come from present values. All-number output is pinned byte-for-byte in tests
+- The `TODAY` mock and the Rain Saturday card are removed (weather is GC-15). Plan and Trends keep their mock data
+
+**Gotchas:**
+
+- Strict today: before the watch syncs, today's sleep and HRV are absent, the readiness inputs drop out, and the score may be null. The screen says so rather than showing a number
+- VO₂max is read over 400 days, not the 35-day window, because Garmin stores a reading only when the value changes
+- The VO₂max tile shows whatever sport is stored. The converter stores only `generic` (see GC-29), so the `running` preference is not yet used
+- The server's local zone sets the day, as on the You screen. The greeting and date label use the same clock
+- `INFORMATIONAL_NOTE` is exported from `src/metrics/signals.ts` and rendered from there, never retyped
+- The inline "no data" states are GC-14's. Route-level `loading.tsx`, `error.tsx`, service worker and offline reads belong to GC-37
+
 ## GC-29: Typed health tables and the raw-to-typed converter
 
 **Added:**
@@ -53,7 +75,7 @@ open the entry for the area you are touching.
 **Gotchas:**
 
 - Mock data lives in `src/mock/`, not `fixtures/`: `fixtures/` is gitignored for personal exports, and the ticket's `test/fixtures/` path does not exist here
-- Every screen says "Sample data" in the footer. GC-12 supplies the calculations (`src/metrics/`); wiring real data into the screens is separate and waits on the GC-29 tables and a mapping step
+- Plan and Trends still say "Sample data" in the footer. Today reads real data since GC-14, through the GC-29 tables and the GC-12 calculations (`src/metrics/`). Plan and Trends follow the same route in their own tickets
 - Filter state is in the URL (`?day=`, `?range=`), so the screens stay server components
 - The mockup's "212 min" week header does not match its own day data (270 min). The screen computes totals from the days
 
