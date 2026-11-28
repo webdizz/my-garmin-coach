@@ -29,6 +29,9 @@ describe('getDb', () => {
   it('falls back to the default file path when DATABASE_URL is unset', async () => {
     delete process.env.DATABASE_URL;
     const { createDb } = jest.requireMock<{ createDb: jest.Mock }>('../client');
+    // Assert the default URL, but open an in-memory DB: the real ./data/app.db must never be migrated by a test.
+    const actual = jest.requireActual<typeof import('../client')>('../client');
+    createDb.mockImplementationOnce(() => actual.createDb('file::memory:', undefined));
     const { getDb } = await import('../index');
     await getDb();
     expect(createDb).toHaveBeenCalledWith('file:./data/app.db', undefined);

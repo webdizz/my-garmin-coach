@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { newId } from './id';
 
 const id = () =>
@@ -110,6 +110,96 @@ export const trainingSlot = sqliteTable(
   (t) => [index('training_slot_weekday_idx').on(t.weekday)]
 );
 
+/**
+ * Typed health tables (GC-29). Filled from `raw_json` by `src/project`. Every value column is
+ * nullable: Garmin returns `--`, 204 or null for missing data, and missing is stored as NULL, never 0.
+ */
+
+/** One row per local day with the day-level numbers the screens read. Partial writes merge by column. */
+export const dailyMetric = sqliteTable('daily_metric', {
+  /** Local calendar day, YYYY-MM-DD. */
+  date: text({ length: 10 }).primaryKey(),
+  restingHr: integer(),
+  hrvLastNight: real(),
+  hrvWeeklyAvg: real(),
+  bodyBatteryCharged: integer(),
+  bodyBatteryDrained: integer(),
+  stressOverall: integer(),
+  steps: integer(),
+});
+
+/** One row per sleep night (the calendar day Garmin files it under). Times in seconds. */
+export const sleepNight = sqliteTable('sleep_night', {
+  date: text({ length: 10 }).primaryKey(),
+  sleepSeconds: integer(),
+  napSeconds: integer(),
+  deepSeconds: integer(),
+  lightSeconds: integer(),
+  remSeconds: integer(),
+  awakeSeconds: integer(),
+  score: integer(),
+});
+
+/** VO₂max reading for a day. Garmin only returns days where the value changed. */
+export const vo2maxReading = sqliteTable(
+  'vo2max_reading',
+  {
+    id: id(),
+    date: text({ length: 10 }).notNull(),
+    vo2Max: real(),
+    sport: text(),
+  },
+  (t) => [uniqueIndex('vo2max_reading_date_uq').on(t.date)]
+);
+
+/** Garmin fitness age, pulled once per run and stored under the run's last day. */
+export const fitnessAge = sqliteTable(
+  'fitness_age',
+  {
+    id: id(),
+    date: text({ length: 10 }).notNull(),
+    chronologicalAge: integer(),
+    /** Garmin returns fractional ages (e.g. 37.14), so these are real, not integer. */
+    fitnessAge: real(),
+    achievableFitnessAge: real(),
+    previousFitnessAge: real(),
+  },
+  (t) => [uniqueIndex('fitness_age_date_uq').on(t.date)]
+);
+
+/**
+ * One Garmin activity. Only `garminId` is required: payloads vary by sport (96 keys for a run,
+ * 73 for a swim), so every other column is nullable. Units: metres, seconds, bpm.
+ */
+export const activity = sqliteTable(
+  'activity',
+  {
+    id: id(),
+    garminId: text().notNull(),
+    /** Local start day, YYYY-MM-DD. */
+    date: text({ length: 10 }),
+    startTime: text(),
+    typeKey: text(),
+    durationS: real(),
+    distanceM: real(),
+    avgHr: integer(),
+    maxHr: integer(),
+    teAerobic: real(),
+    teAnaerobic: real(),
+    trainingLoad: real(),
+    /** Garmin returns fractional seconds (e.g. 55.059), so zone times are real. */
+    hrZone1S: real(),
+    hrZone2S: real(),
+    hrZone3S: real(),
+    hrZone4S: real(),
+    hrZone5S: real(),
+  },
+  (t) => [
+    uniqueIndex('activity_garmin_id_uq').on(t.garminId),
+    index('activity_date_idx').on(t.date),
+  ]
+);
+
 export type RawJsonRow = typeof rawJson.$inferSelect;
 export type SyncRunRow = typeof syncRun.$inferSelect;
 export type SettingRow = typeof settings.$inferSelect;
@@ -117,5 +207,10 @@ export type DailyCheckinRow = typeof dailyCheckin.$inferSelect;
 export type NiggleRow = typeof niggle.$inferSelect;
 export type GoalRow = typeof goal.$inferSelect;
 export type TrainingSlotRow = typeof trainingSlot.$inferSelect;
+export type DailyMetricRow = typeof dailyMetric.$inferSelect;
+export type SleepNightRow = typeof sleepNight.$inferSelect;
+export type Vo2maxReadingRow = typeof vo2maxReading.$inferSelect;
+export type FitnessAgeRow = typeof fitnessAge.$inferSelect;
+export type ActivityRow = typeof activity.$inferSelect;
 
 export * from './auth-schema';

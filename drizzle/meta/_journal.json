@@ -29,6 +29,13 @@
       "when": 1795817803441,
       "tag": "0003_gc36_sync_run_error_code",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795871097873,
+      "tag": "0004_gc29_health_tables",
+      "breakpoints": true
     }
   ]
 }
