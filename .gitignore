@@ -53,3 +53,6 @@ reports/
 
 # graphify knowledge graph (generated, not source)
 /graphify-out/
+
+# per-user Claude Code settings (personal permissions)
+.claude/settings.local.json
