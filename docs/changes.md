@@ -3,6 +3,32 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-30: Plan tables, suggestion rules and weather rows (not wired to UI)
+
+**Added:**
+
+- Migration `0005_gc30_plan_tables` with four tables in `src/db/schema.ts`: `plan_week` (keyed by its Monday), `plan_slot`, `plan_suggestion` (`pending` / `applied` / `kept`, with the slot's `previousSnapshot`), `weather_forecast` (one row per slot, `ok` computed on write). Weekly load needs no table: it is a query over `activity.trainingLoad`
+- `src/db/repos/plan.ts` (`planRepo`): weeks, slots, `propose` / `apply` / `keep` / `undo`, `recordForecast`, `needsRecheck`, `weeklyLoad`. Each transition runs in `db.transaction`, and a wrong state or unknown id throws `PlanStateError`
+- `src/db/repos/plan-rules.ts` (pure): `weatherOk`, `DEFAULT_WEATHER_LIMITS` (no rain, 3-28 °C), `isStale` (6 h, strictly older)
+- `src/db/repos/day.ts`: `addDays`, `mondayOf`, `assertMonday`
+- `weather.limits` is a typed key in `SettingsMap`. Nothing reads or writes it yet
+- Tests use synthetic dates in 2030. `plan-rules.ts` is added to the Stryker `mutate` list
+
+**Behaviour (D11):**
+
+- Propose stores a pending suggestion and never touches the slot. Only apply changes a slot. Apply writes the slot row to `previousSnapshot` and sets status `moved` when the date changes, all in one transaction
+- Keep marks the suggestion kept and leaves the slot alone. Undo returns an applied or kept suggestion to `pending`. Undoing an applied one writes back only the columns its patch changed (plus `status` when apply moved the slot and nothing changed it since), so a link or status set after apply is kept
+- Undo of an applied suggestion is refused while a later applied one exists on the same slot. Apply gives each decision a strictly later `decidedAt` on that slot, so two applies in the same millisecond still order correctly
+- Apply refuses a `done` slot, since a change would drop its done mark. Ids are checked on write: `goalId` (goal), `slotRef` (training slot), `activityId` (activity), and `noRain` must be a boolean. A pending suggestion is not re-checked against the slot when applied, so a second one on the same slot applies on top of the first, and its reason and metrics describe the state when it was proposed
+
+**Gotchas:**
+
+- Not wired to UI yet. Plan keeps its mock data until GC-16, and the apply/keep UI is GC-17. Real forecasts are GC-15
+- Weather `ok` uses rain (`precipMm`) and temperature only. `precipProbPct` is stored but not judged. `ok` is null when neither judged field has a value
+- The weather limits are a stored default, not a decided source (decisions open question 8)
+- `weeklyLoad` groups by the local `activity.date` and omits weeks with no activity. A week with only null loads reports `load: null`, not 0. Weeks before the 30-day first pull are partial
+- `plan_slot.slotRef` and `plan_suggestion.slotId` are not database foreign keys, matching the other tables. Checks happen in the repo
+
 ## First sync: 30-day window until the first success
 
 **Added:**

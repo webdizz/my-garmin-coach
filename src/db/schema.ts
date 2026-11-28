@@ -200,6 +200,92 @@ export const activity = sqliteTable(
   ]
 );
 
+/**
+ * Training plan (GC-30). A week is keyed by its Monday (`weekStart`, YYYY-MM-DD). No foreign keys,
+ * matching the other tables: references are checked in the repo. A suggestion never changes a slot
+ * until it is applied (D11).
+ */
+export const PLAN_WEEK_STATUSES = ['draft', 'active', 'closed'] as const;
+export const SLOT_STATUSES = ['planned', 'done', 'skipped', 'moved'] as const;
+export const INTENSITIES = ['easy', 'moderate', 'hard'] as const;
+export const SUGGESTION_STATES = ['pending', 'applied', 'kept'] as const;
+
+export type Intensity = (typeof INTENSITIES)[number];
+
+/** Fields a suggestion may change. `durationS` is seconds, like `activity.durationS`. */
+export interface SlotPatch {
+  date?: string;
+  sport?: string;
+  sessionType?: string;
+  durationS?: number;
+  intensity?: Intensity;
+}
+
+/** One number behind a suggestion. Same fields as `Evidence` in `src/metrics/types.ts`, minus `n`. */
+export interface SuggestionMetric {
+  metric: string;
+  value: number;
+  unit: string;
+  from: string;
+  to: string;
+}
+
+export const planWeek = sqliteTable('plan_week', {
+  /** Monday of the week, YYYY-MM-DD. */
+  weekStart: text({ length: 10 }).primaryKey(),
+  goalId: text({ length: 26 }),
+  status: text({ enum: PLAN_WEEK_STATUSES }).notNull().default('draft'),
+  summary: text(),
+  updatedAt: nowMs(),
+});
+
+export const planSlot = sqliteTable(
+  'plan_slot',
+  {
+    id: id(),
+    weekStart: text({ length: 10 }).notNull(),
+    /** Local calendar day, YYYY-MM-DD. Differs from the week's days only after a move. */
+    date: text({ length: 10 }).notNull(),
+    /** `training_slot.id` this session came from. Unchecked by the database (no foreign keys). */
+    slotRef: text({ length: 26 }),
+    sport: text().notNull(),
+    sessionType: text(),
+    durationS: integer(),
+    intensity: text({ enum: INTENSITIES }),
+    status: text({ enum: SLOT_STATUSES }).notNull().default('planned'),
+    /** `activity.id` that fulfilled this slot. */
+    activityId: text({ length: 26 }),
+  },
+  (t) => [index('plan_slot_week_idx').on(t.weekStart), index('plan_slot_date_idx').on(t.date)]
+);
+
+export const planSuggestion = sqliteTable(
+  'plan_suggestion',
+  {
+    id: id(),
+    slotId: text({ length: 26 }).notNull(),
+    proposedChange: text({ mode: 'json' }).$type<SlotPatch>().notNull(),
+    reason: text().notNull(),
+    metricsUsed: text({ mode: 'json' }).$type<SuggestionMetric[]>().notNull(),
+    state: text({ enum: SUGGESTION_STATES }).notNull().default('pending'),
+    /** The slot row as it was before apply. Restored by undo. Only columns present are written back. */
+    previousSnapshot: text({ mode: 'json' }).$type<typeof planSlot.$inferSelect>(),
+    createdAt: nowMs(),
+    decidedAt: integer({ mode: 'timestamp_ms' }),
+  },
+  (t) => [index('plan_suggestion_slot_state_idx').on(t.slotId, t.state)]
+);
+
+/** Current forecast for one slot (one row per slot). `ok` null = no limits to judge against. */
+export const weatherForecast = sqliteTable('weather_forecast', {
+  slotId: text({ length: 26 }).primaryKey(),
+  fetchedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  tempC: real(),
+  precipMm: real(),
+  precipProbPct: integer(),
+  ok: integer({ mode: 'boolean' }),
+});
+
 export type RawJsonRow = typeof rawJson.$inferSelect;
 export type SyncRunRow = typeof syncRun.$inferSelect;
 export type SettingRow = typeof settings.$inferSelect;
@@ -212,5 +298,9 @@ export type SleepNightRow = typeof sleepNight.$inferSelect;
 export type Vo2maxReadingRow = typeof vo2maxReading.$inferSelect;
 export type FitnessAgeRow = typeof fitnessAge.$inferSelect;
 export type ActivityRow = typeof activity.$inferSelect;
+export type PlanWeekRow = typeof planWeek.$inferSelect;
+export type PlanSlotRow = typeof planSlot.$inferSelect;
+export type PlanSuggestionRow = typeof planSuggestion.$inferSelect;
+export type WeatherForecastRow = typeof weatherForecast.$inferSelect;
 
 export * from './auth-schema';

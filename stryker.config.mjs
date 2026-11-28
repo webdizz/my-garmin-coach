@@ -23,6 +23,7 @@ const config = {
     'src/metrics/signals.ts',
     'src/metrics/dates.ts',
     'src/project/parse.ts',
+    'src/db/repos/plan-rules.ts',
     '!src/**/__tests__/**',
   ],
   reporters: ['clear-text', 'progress', 'html'],

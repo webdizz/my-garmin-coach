@@ -15,6 +15,26 @@ export function parseDay(value: unknown, field = 'date'): string {
   return value;
 }
 
+/** Adds `days` calendar days to a valid day. UTC arithmetic on the date string, so DST never shifts it. */
+export function addDays(day: string, days: number): string {
+  const d = new Date(`${parseDay(day)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The Monday on or before `day` (weeks run Monday to Sunday). */
+export function mondayOf(day: string): string {
+  const sinceMonday = (new Date(`${parseDay(day)}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(day, -sinceMonday);
+}
+
+/** Validates a day that must be a Monday (a plan week key) and returns it. */
+export function assertMonday(value: unknown, field = 'weekStart'): string {
+  const day = parseDay(value, field);
+  if (mondayOf(day) !== day) throw new DayInputError(`${field} must be a Monday`);
+  return day;
+}
+
 /**
  * Checks each provided (non-null, non-undefined) value in `values` is a finite, non-negative number.
  * `null` means "no value" and is always allowed. Pass only numeric columns, never text or dates.

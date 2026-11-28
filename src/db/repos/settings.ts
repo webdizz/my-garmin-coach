@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../client';
 import { settings } from '../schema';
+import type { WeatherLimits } from './plan-rules';
 
 /** Known settings and their value types. Extend as screens need new keys. */
 export interface SettingsMap {
@@ -8,6 +9,8 @@ export interface SettingsMap {
   'sync.hour': number;
   /** Garmin personal API key expiry (YYYY-MM-DD), typed in from the Garmin web UI. */
   'garmin.keyExpiresOn': string;
+  /** Weather limits the plan judges slots against (GC-30). Unset = no judgement (`ok` null). */
+  'weather.limits': WeatherLimits;
 }
 
 export type SettingKey = keyof SettingsMap;

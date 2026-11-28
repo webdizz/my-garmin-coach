@@ -36,6 +36,13 @@
       "when": 1795871097873,
       "tag": "0004_gc29_health_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795901385509,
+      "tag": "0005_gc30_plan_tables",
+      "breakpoints": true
     }
   ]
 }

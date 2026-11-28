@@ -37,6 +37,12 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 - The Today screen (GC-14) reads the typed tables through repos in `src/today/state.ts`, runs `computeMetrics`, and renders from that state. It never imports `src/project`.
 - Dependency rule (`.dependency-cruiser.cjs`): `project` imports `db` and `garmin` only. `db` imports nothing upward. The screens read through repos, never through the converter.
 
+## Training plan tables (GC-30)
+
+- `plan_week` (keyed by its Monday), `plan_slot`, `plan_suggestion`, `weather_forecast`. Weekly load is a query over `activity.trainingLoad`, not a table.
+- `plan_suggestion` never changes a slot by itself (D11). Apply stores the slot's previous row, keep leaves the slot alone, and undo returns the suggestion to `pending`.
+- Not wired to any screen yet. Repos only: `src/db/repos/plan.ts`, with pure rules in `plan-rules.ts`.
+
 ## Sync job (implemented, GC-9)
 
 - `src/sync/`: pulls each kind into `raw_json` (upsert per source/kind/date, so re-runs never duplicate). Default window is the last 3 days; `days` up to 365 backfills in 90-day chunks.
