@@ -6,7 +6,7 @@ import {
   sleepNightRepo,
   vo2maxRepo,
 } from '../db/repos/daily-metrics';
-import { DayInputError } from '../db/repos/day';
+import { DayInputError, parseDay } from '../db/repos/day';
 import { rawJsonRepo } from '../db/repos/raw-json';
 import {
   parseActivity,
@@ -117,4 +117,21 @@ export async function projectFitnessAge(db: Db, day: string): Promise<boolean> {
   if (!patch) return false;
   await fitnessAgeRepo(db).upsert(day, patch);
   return true;
+}
+
+/** Inclusive list of local days from `from` to `to`, oldest first. Rejects a reversed range. */
+export function dayRange(from: string, to: string): string[] {
+  const start = Date.parse(`${parseDay(from, 'from')}T00:00:00Z`);
+  const end = Date.parse(`${parseDay(to, 'to')}T00:00:00Z`);
+  if (end < start) throw new DayInputError('to is before from');
+  const days: string[] = [];
+  for (let t = start; t <= end; t += 86_400_000) {
+    days.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+/** Projects every day in `[from, to]`. Used by `npm run project` to repair or backfill typed rows. */
+export async function projectRange(db: Db, from: string, to: string): Promise<ProjectResult> {
+  return projectDays(db, dayRange(from, to));
 }

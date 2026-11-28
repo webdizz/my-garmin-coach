@@ -31,6 +31,11 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 - Re-check weather against the plan every 6 h. Notify only on plan changes.
 - Garmin key expiry check, with a warning at 14 days.
 
+## Typed health tables (GC-29)
+
+- `src/project/` converts stored `raw_json` payloads into typed rows: `daily_metric`, `sleep_night`, `vo2max_reading`, `fitness_age`, `activity`. The sync run projects its own days; `npm run project` repairs or backfills any range.
+- Dependency rule (`.dependency-cruiser.cjs`): `project` imports `db` and `garmin` only. `db` imports nothing upward. The screens read through repos, never through the converter.
+
 ## Sync job (implemented, GC-9)
 
 - `src/sync/`: pulls each kind into `raw_json` (upsert per source/kind/date, so re-runs never duplicate). Default window is the last 3 days; `days` up to 365 backfills in 90-day chunks.

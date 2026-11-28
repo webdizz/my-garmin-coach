@@ -18,7 +18,8 @@ open the entry for the area you are touching.
 - Body battery high/low and SpO₂ are not stored: nothing on the screens needs them. Body battery is kept as charged/drained only
 - Activity payloads vary by sport (96 keys for a run, 73 for a swim). Only `garminId` is required
 - Units verified against stored responses: `distance` is metres, `duration` is seconds, HR zone times are seconds
-- The converter has no UI consumer yet (GC-14 reads it). The `npm run project` repair command is not implemented
+- `npm run project -- --days 30` (or `--from`/`--to`) re-projects stored raw rows. It uses `createDb` directly, not `getDb()`, because `getDb` imports `server-only`
+- `vo2max_reading` is unique per day, so the converter stores only the `generic` sport key. Storing one row per sport would need the unique index changed to `(date, sport)`
 - Coach output tables (signals, briefings) are not in this change
 
 ## GC-12: Metrics service (baselines, load, readiness, signals)

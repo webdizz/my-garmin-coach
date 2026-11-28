@@ -64,8 +64,14 @@ module.exports = {
     forbid(
       'db-no-upward-imports',
       '^src/db/',
-      '^src/(app|components|sync|auth|garmin)/|^src/(proxy|instrumentation)\\.ts$',
-      'db is a bottom layer. It must not import from app, sync, auth or garmin.'
+      '^src/(app|components|sync|auth|garmin|project)/|^src/(proxy|instrumentation)\\.ts$',
+      'db is a bottom layer. It must not import from app, sync, auth, garmin or project.'
+    ),
+    forbid(
+      'project-no-upward-imports',
+      '^src/project/',
+      '^src/(app|components|sync|auth)/|^src/(proxy|instrumentation)\\.ts$',
+      'project (GC-29) converts raw payloads into typed rows. It may use db and garmin only; the screen reads through repos, never through the converter.'
     ),
     forbid(
       'sync-no-auth',
