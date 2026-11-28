@@ -1,0 +1,16 @@
+### Exchange API key for token
+POST https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token
+Authorization: ApiKey {{$dotenv GARMIN_CONNECT_API_KEY}}
+
+### Get settings
+GET https://personal.connectapi.garmin.com/userprofile-service/userprofile/settings
+Authorization: Bearer {{$dotenv GARMIN_API_ACCESS_TOKEN}}
+
+## Health
+### Get daily sleep
+GET https://personal.connectapi.garmin.com/sleep-service/sleep/dailySleep?date={{$datetime 'YYYY-MM-DD'}}
+Authorization: Bearer {{$dotenv GARMIN_API_ACCESS_TOKEN}}
+
+### Get daily sleep summaries by date
+GET https://personal.connectapi.garmin.com/sleep-service/sleep/dailySleepSummariesByDate?startDate={{$datetime 'YYYY-MM-DD' -5 d}}&endDate={{$datetime 'YYYY-MM-DD'}}
+Authorization: Bearer {{$dotenv GARMIN_API_ACCESS_TOKEN}}
