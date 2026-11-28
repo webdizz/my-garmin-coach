@@ -14,6 +14,12 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Reserve scrollbar space so centered content doesn't shift between short and long pages */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
 /* Force dark theme for health/fitness app */
 body {
   background: var(--background);
