@@ -235,6 +235,35 @@ describe('sync service', () => {
     expect(svc.isRunning()).toBe(false);
   });
 
+  it('projects stored days into typed rows after the run', async () => {
+    const db = await createTestDb();
+    const client = fakeClient({
+      restingHeartRate: async (d) => ({ calendarDate: String(d), restingHeartRate: 52 }) as never,
+    });
+    const out = await createSyncService({ db, client, now: () => NOW, retry: fast }).run('manual');
+    expect(out?.status).toBe('success');
+    const typed = await db.$client.execute(
+      "select restingHr from daily_metric where date = '2030-01-10'"
+    );
+    expect(typed.rows).toEqual([expect.objectContaining({ restingHr: 52 })]);
+  });
+
+  it('turns a projection failure into a [project] run error and keeps the raw rows', async () => {
+    const db = await createTestDb();
+    const client = fakeClient({
+      restingHeartRate: async (d) => ({ calendarDate: String(d), restingHeartRate: 52 }) as never,
+    });
+    // Make the typed write fail: drop the table the projection writes to.
+    await db.$client.execute('drop table daily_metric');
+    const out = await createSyncService({ db, client, now: () => NOW, retry: fast }).run('manual');
+    expect(out?.status).toBe('error');
+    expect(out?.error).toContain('[project]');
+    const raw = await db.$client.execute(
+      "select count(*) c from raw_json where kind = 'resting_hr'"
+    );
+    expect(Number(raw.rows[0].c)).toBeGreaterThan(0);
+  });
+
   it('chunks long backfills into windows of at most 90 days', async () => {
     const db = await createTestDb();
     const spans: number[] = [];

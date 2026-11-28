@@ -1,8 +1,14 @@
 import type { Db } from '../db/client';
 import { rawJsonRepo } from '../db/repos/raw-json';
+import { projectDays, projectFitnessAge } from '../project';
 import { syncRunRepo } from '../db/repos/sync-run';
 import type { SyncRunRow } from '../db/schema';
-import { GarminApiError, GarminKeyInvalidError, type GarminClient } from '../garmin/client';
+import {
+  formatDay,
+  GarminApiError,
+  GarminKeyInvalidError,
+  type GarminClient,
+} from '../garmin/client';
 import { isRateLimited, withBackoff, type BackoffOptions } from './backoff';
 import { addDays, KIND_SPECS, type KindSpec, type PullContext } from './pull';
 
@@ -66,6 +72,24 @@ export function describeError(err: unknown): string {
   return err instanceof Error ? err.message : 'unknown error';
 }
 
+/**
+ * Projects this run's stored days into typed tables (GC-29). Logs counts only, never payloads.
+ * A failure is a run error (`[project]`); the raw rows are not touched either way.
+ */
+async function projectRun(db: Db, days: string[], today: Date, errors: string[]): Promise<void> {
+  try {
+    if (days.length > 0) {
+      const { skipped, failedDays } = await projectDays(db, days);
+      if (skipped > 0 || failedDays > 0) {
+        console.info(`[sync] projection skipped ${skipped} activities, ${failedDays} days`);
+      }
+    }
+    await projectFitnessAge(db, formatDay(today));
+  } catch (err) {
+    errors.push(`[project] ${describeError(err)}`);
+  }
+}
+
 export function createSyncService(options: SyncServiceOptions): SyncService {
   const { db, client, specs = KIND_SPECS } = options;
   const now = options.now ?? (() => new Date());
@@ -86,6 +110,8 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
     // Pull-level warnings (e.g. a truncated list) go into the run error so they are visible.
     const ctx: PullContext = { client, retry, warn: (message) => errors.push(message) };
     let stored = 0;
+    // Days whose raw payloads changed in this run: the converter (GC-29) re-reads only these.
+    const storedDays = new Set<string>();
     // A rate limit or a rejected key stops the run: retrying in the same run cannot succeed.
     let stopRun = false;
     let keyInvalid = false;
@@ -100,6 +126,7 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
         try {
           for (const [date, payload] of await spec.pull(ctx, from, to)) {
             await raw.upsert({ source: SYNC_SOURCE, kind: spec.kind, date }, payload);
+            storedDays.add(date);
             stored++;
           }
         } catch (err) {
@@ -114,6 +141,8 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
         }
       }
     }
+
+    await projectRun(db, [...storedDays], today, errors);
 
     const error = errors.length ? errors.join('; ').slice(0, MAX_ERROR_LENGTH) : undefined;
     const errorCode = keyInvalid ? 'keyInvalid' : undefined;

@@ -3,6 +3,24 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-29: Typed health tables and the raw-to-typed converter
+
+**Added:**
+
+- Tables in `src/db/schema.ts` (migration `0004_gc29_health_tables`): `daily_metric` (keyed by day: resting HR, HRV, body battery charged/drained, stress, steps), `sleep_night` (keyed by day), `vo2max_reading`, `fitness_age`, `activity` (keyed by Garmin id)
+- Repos: `src/db/repos/daily-metrics.ts`, `activity.ts`, `day.ts` (`parseDay`, `DayInputError`)
+- `src/project/`: `parse.ts` maps each stored payload to columns (pure, mutation-tested). `projectDays` and `projectFitnessAge` write typed rows from `raw_json`
+- `src/sync/run.ts` calls the converter after the raw writes. Only days stored in this run are re-read. A converter failure becomes a `[project]` run error; raw rows are not touched
+
+**Gotchas:**
+
+- Missing values (`--`, 204, null) are stored as NULL, never 0. Partial writes merge by column, so HRV never erases resting HR
+- Body battery high/low and SpO₂ are not stored: nothing on the screens needs them. Body battery is kept as charged/drained only
+- Activity payloads vary by sport (96 keys for a run, 73 for a swim). Only `garminId` is required
+- Units verified against stored responses: `distance` is metres, `duration` is seconds, HR zone times are seconds
+- The converter has no UI consumer yet (GC-14 reads it). The `npm run project` repair command is not implemented
+- Coach output tables (signals, briefings) are not in this change
+
 ## GC-12: Metrics service (baselines, load, readiness, signals)
 
 **Added:** `src/metrics/`, a pure bottom layer with no database, Garmin or UI imports. `computeMetrics(input)` returns baselines (7-day mean before a day, minimum 4 samples), acute/chronic training load (7-day sum over 28-day total / 4, bands at 0.8 / 1.3 / 1.5), a 0-100 weighted readiness score with every input and weight returned, and watch signals (`rhr_up`, `hrv_down`, `rhr_up_hrv_down`, `load_spike`, `sleep_short`). Thresholds and weights live in `READINESS_CONFIG` and `SIGNAL_CONFIG`.

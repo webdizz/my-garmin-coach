@@ -27,6 +27,7 @@ const customJestConfig = {
     './src/db/': { statements: 92, branches: 94, functions: 80, lines: 93 },
     './src/sync/': { statements: 82, branches: 67, functions: 78, lines: 87 },
     './src/metrics/': { statements: 95, branches: 90, functions: 95, lines: 95 },
+    './src/project/': { statements: 98, branches: 95, functions: 100, lines: 100 },
   },
   modulePathIgnorePatterns: ['<rootDir>/.stryker-tmp/'],
   testMatch: [

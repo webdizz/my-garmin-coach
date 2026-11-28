@@ -345,3 +345,12 @@ The `components` keys and their sub-fields vary by day. Treat every component ke
 - Body composition fields for real scale readings.
 - Activity history depth beyond 1 year.
 - FIT SDK needed to parse swim and activity files.
+
+## Unit check (GC-29, 2026-11-28)
+
+Checked against stored responses (values not recorded):
+
+- Activity `distance` is metres and `duration` is seconds. Column names `distanceM` and `durationS` are correct.
+- Activity HR zone fields `hrTimeInZone_1` to `_5` are seconds. Their sum is close to `duration`.
+- Activity payloads vary by sport: about 96 keys for a run, 73 for a swim. Only `garminId` is required in the `activity` table.
+- Body battery `charged` and `drained` are the day's totals. High and low are derived from `bodyBatteryValuesArray` if ever needed; they are not stored.
