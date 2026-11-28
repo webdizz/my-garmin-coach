@@ -1,4 +1,4 @@
-import { DEFAULT_DAYS, describeError, getSyncService, getSyncStatus, MAX_DAYS } from '@/sync';
+import { describeError, getSyncService, getSyncStatus, MAX_DAYS } from '@/sync';
 import { requireSession } from '@/auth';
 import { getDb } from '@/db';
 import { settingsRepo } from '@/db/repos/settings';
@@ -36,10 +36,13 @@ export async function POST(request: Request) {
     return Response.json({ error: 'forbidden' }, { status: 403 });
   }
   const body: unknown = await request.json().catch(() => null);
+  // Omitted means the service picks: the first-sync window, then the default.
   const days =
-    (body !== null && typeof body === 'object' ? (body as { days?: unknown }).days : undefined) ??
-    DEFAULT_DAYS;
-  if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
+    body !== null && typeof body === 'object' ? (body as { days?: unknown }).days : undefined;
+  if (
+    days !== undefined &&
+    (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > MAX_DAYS)
+  ) {
     return Response.json(
       { error: `days must be an integer from 1 to ${MAX_DAYS}` },
       { status: 400 }
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
   }
   const service = await getSyncService();
   if (service.isRunning()) return Response.json(await status(), { status: 409 });
-  void service.run('manual', { days }).catch((err: unknown) => {
+  void service.run('manual', days === undefined ? {} : { days }).catch((err: unknown) => {
     console.error('[sync] manual pull failed:', describeError(err));
   });
   return Response.json(await status(), { status: 202 });

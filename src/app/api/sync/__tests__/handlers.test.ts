@@ -12,7 +12,6 @@ jest.mock('@/auth', () => ({ requireSession: (r: Request) => denied(r) }));
 const dbRef: { db?: unknown } = {};
 jest.mock('@/db', () => ({ getDb: jest.fn(async () => dbRef.db) }));
 jest.mock('@/sync', () => ({
-  DEFAULT_DAYS: 3,
   MAX_DAYS: 365,
   describeError: (e: unknown) => (e instanceof Error ? e.message : 'unknown'),
   getSyncService: jest.fn(async () => service),
@@ -51,11 +50,11 @@ describe('/api/sync handlers', () => {
     expect((await GET(new Request(URL_))).status).toBe(401);
   });
 
-  it('POST returns 202 and starts a manual pull with the default window', async () => {
+  it('POST returns 202 and leaves the window to the service when days is omitted', async () => {
     const { POST } = await import('../route');
     const res = await POST(post());
     expect(res.status).toBe(202);
-    expect(service.run).toHaveBeenCalledWith('manual', { days: 3 });
+    expect(service.run).toHaveBeenCalledWith('manual', {});
   });
 
   it('POST refuses a cross-site origin', async () => {

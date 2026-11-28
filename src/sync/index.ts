@@ -7,7 +7,7 @@ import { keyBackoffActive } from './key-backoff';
 import { createSyncService, describeError, type SyncService } from './run';
 
 export { getSyncStatus, type SyncStatus } from './status';
-export { DEFAULT_DAYS, describeError, MAX_DAYS, type SyncService } from './run';
+export { describeError, MAX_DAYS, type SyncService } from './run';
 
 /** Instrumentation and route handlers are bundled separately, so share the instance through globalThis. */
 const KEY = Symbol.for('garminconnect.sync');

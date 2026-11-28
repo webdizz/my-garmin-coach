@@ -16,7 +16,12 @@ type SyncTrigger = SyncRunRow['trigger'];
 
 const SYNC_SOURCE = 'garmin';
 /** Recent days are re-pulled because Garmin revises them (sleep scores, HRV) after the fact. */
-export const DEFAULT_DAYS = 3;
+const DEFAULT_DAYS = 3;
+/**
+ * Window for the first pull, until one run has succeeded. Gives the metrics enough history for
+ * baselines (7 days, 4 samples) and training load on day one. Failed first runs keep this window.
+ */
+const FIRST_SYNC_DAYS = 30;
 /** Garmin keeps about a year of history. */
 export const MAX_DAYS = 365;
 /** Range endpoints fail above ~400 days; 90 is verified (docs/garmin-api.md). */
@@ -97,7 +102,8 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
   const runs = syncRunRepo(db);
   const retry = <T>(fn: () => Promise<T>) => withBackoff(fn, options.retry);
 
-  async function execute(trigger: SyncTrigger, days: number): Promise<SyncOutcome> {
+  async function execute(trigger: SyncTrigger, requested?: number): Promise<SyncOutcome> {
+    const days = requested ?? ((await runs.lastSuccess()) ? DEFAULT_DAYS : FIRST_SYNC_DAYS);
     if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
       throw new RangeError(`days must be an integer from 1 to ${MAX_DAYS}`);
     }
@@ -165,7 +171,7 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
     isRunning: () => inflight !== undefined,
     run(trigger, opts = {}) {
       if (inflight) return Promise.resolve(null);
-      const p = execute(trigger, opts.days ?? DEFAULT_DAYS).finally(() => {
+      const p = execute(trigger, opts.days).finally(() => {
         inflight = undefined;
       });
       inflight = p;

@@ -19,9 +19,7 @@ function fakeClient(overrides: Partial<GarminClient> = {}): GarminClient {
   return {
     hrvDay: unused,
     hrvRange: async () => ({ hrvSummaries: [] }),
-    sleepRange: async (from) => [
-      { calendarDate: `${from.getFullYear()}-01-08`, sleepTimeSeconds: 100 } as never,
-    ],
+    sleepRange: async () => [{ calendarDate: '2030-01-08', sleepTimeSeconds: 100 } as never],
     restingHeartRate: async (d) => ({ calendarDate: String(d), restingHeartRate: 50 }) as never,
     heartRateZones: async () => [],
     weightRange: async () => ({ dailyWeightSummaries: [] }),
@@ -277,6 +275,21 @@ describe('sync service', () => {
       days: 200,
     });
     expect(spans).toEqual([20, 90, 90]);
+  });
+
+  it('pulls the 30-day first-sync window until a run succeeds, then the 3-day default', async () => {
+    const db = await createTestDb();
+    const spans: number[] = [];
+    const client = fakeClient({
+      sleepRange: async (from, to) => {
+        spans.push(Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1);
+        return [];
+      },
+    });
+    const svc = createSyncService({ db, client, now: () => NOW, retry: fast });
+    expect((await svc.run('manual'))?.status).toBe('success');
+    expect((await svc.run('manual'))?.status).toBe('success');
+    expect(spans).toEqual([30, 3]);
   });
 
   it('rejects an out-of-range days value', async () => {

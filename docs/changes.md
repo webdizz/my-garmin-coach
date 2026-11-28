@@ -3,6 +3,18 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## First sync: 30-day window until the first success
+
+**Added:**
+
+- `src/sync/run.ts`: when `run()` gets no `days`, it pulls `FIRST_SYNC_DAYS` (30) until a run has succeeded, then `DEFAULT_DAYS` (3). A failed first run keeps the 30-day window, so the backfill is retried in full
+- `POST /api/sync` omits `days` by default and lets the service choose. Sending `days` still works and is validated as before
+
+**Gotchas:**
+
+- The window is chosen by "has any run succeeded", not by an empty database. An existing install that only pulled 3-day windows keeps the 3-day default. Backfill it once with `POST /api/sync {"days":30}`, then run `npm run project` if typed rows are missing for the older days
+- A 30-day first pull is about 150 calls. The 429 backoff stops the run, and the next scheduled run retries the same window
+
 ## GC-14: Today screen on stored data
 
 **Added:**
