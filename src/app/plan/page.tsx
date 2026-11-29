@@ -3,7 +3,7 @@ import { Screen, ScreenHeader, SampleNote, Tag } from '@/components/mock-ui';
 import { PLAN } from '@/mock/screens';
 import { PlanBody } from './plan-body';
 
-export const metadata = { title: 'Plan · Garmin Coach' };
+export const metadata = { title: 'Plan · Baseline' };
 
 /** Synchronous shell so the page prerenders. The day from the URL is read inside the Suspense child. */
 export default function PlanPage({

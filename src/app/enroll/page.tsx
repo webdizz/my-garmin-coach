@@ -1,6 +1,6 @@
 import { EnrollForm } from './enroll-form';
 
-export const metadata = { title: 'Add this device · Garmin Coach' };
+export const metadata = { title: 'Add this device · Baseline' };
 
 export default function EnrollPage() {
   return (

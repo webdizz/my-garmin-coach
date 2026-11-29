@@ -7,7 +7,7 @@ import { getTodayState } from '@/today/state';
 import HomeKeyStatus from './home-key-status';
 import { TodayBody } from './today-body';
 
-export const metadata = { title: 'Today · Garmin Coach' };
+export const metadata = { title: 'Today · Baseline' };
 
 async function TodayContent() {
   // Request-time: the day, sync times and readiness inputs change per request, so never prerender this.

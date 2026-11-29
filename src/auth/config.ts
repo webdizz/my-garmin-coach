@@ -35,7 +35,7 @@ export function createAuth(db: Db, { secret, origin }: AuthOptions) {
   const rpID = new URL(origin).hostname;
 
   return betterAuth({
-    appName: 'Garmin Coach',
+    appName: 'Baseline',
     secret,
     baseURL: origin,
     trustedOrigins: [origin],
@@ -57,7 +57,7 @@ export function createAuth(db: Db, { secret, origin }: AuthOptions) {
     plugins: [
       passkey({
         rpID,
-        rpName: 'Garmin Coach',
+        rpName: 'Baseline',
         origin,
         // Discoverable credentials so sign-in needs no username; Face ID / PIN is mandatory.
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },

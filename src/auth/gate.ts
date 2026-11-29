@@ -1,5 +1,5 @@
 /** Paths reachable without a session. Everything else is gated by `proxy.ts`. */
-const PUBLIC_EXACT = new Set(['/login', '/enroll']);
+const PUBLIC_EXACT = new Set(['/login', '/enroll', '/icon', '/apple-icon']);
 const PUBLIC_PREFIXES = ['/api/auth/'];
 
 export function isPublicPath(pathname: string): boolean {

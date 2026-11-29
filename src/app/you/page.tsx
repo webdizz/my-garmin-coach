@@ -8,7 +8,7 @@ import { AddNiggle, FeelingPills, KeyExpiryForm, RefreshNow, ResolveNiggle } fro
 import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
 import { getYouState } from '@/you/state';
 
-export const metadata = { title: 'You · Garmin Coach' };
+export const metadata = { title: 'You · Baseline' };
 
 const SYNC_LABEL: Record<string, string> = {
   never: 'No sync yet',

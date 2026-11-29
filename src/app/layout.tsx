@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Garmin Coach',
+  title: 'Baseline',
   description: 'Personal Garmin training and health coach',
 };
 

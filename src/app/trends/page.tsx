@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { Screen, ScreenHeader, SampleNote } from '@/components/mock-ui';
 import { TrendsBody } from './trends-body';
 
-export const metadata = { title: 'Trends · Garmin Coach' };
+export const metadata = { title: 'Trends · Baseline' };
 
 /** Synchronous shell so the page prerenders. The range from the URL is read inside the Suspense child. */
 export default function TrendsPage({

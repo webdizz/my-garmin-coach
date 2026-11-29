@@ -1,12 +1,16 @@
 import { decideAccess, isPublicPath } from '../gate';
 
 describe('gate', () => {
-  it.each(['/login', '/enroll', '/api/auth/sign-in/passkey', '/api/auth/get-session'])(
-    '%s is public',
-    (p) => {
-      expect(isPublicPath(p)).toBe(true);
-    }
-  );
+  it.each([
+    '/login',
+    '/enroll',
+    '/icon',
+    '/apple-icon',
+    '/api/auth/sign-in/passkey',
+    '/api/auth/get-session',
+  ])('%s is public', (p) => {
+    expect(isPublicPath(p)).toBe(true);
+  });
 
   it.each(['/', '/trends', '/api/sync', '/api/authx', '/login/extra', '/enroll/x'])(
     '%s is gated',
