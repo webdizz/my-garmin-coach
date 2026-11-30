@@ -1,0 +1,193 @@
+import { CEILING_CONFIG, ceilingFor, type CeilingInput } from '../ceiling';
+import { INFORMATIONAL_NOTE } from '@/metrics/signals';
+import type { LoadResult, ReadinessResult, Signal } from '@/metrics/types';
+
+const ASOF = '2030-03-10';
+const ready = (label: 'ready' | 'good to train' | 'take it easy' | 'rest'): ReadinessResult => ({
+  score: 80,
+  label,
+  components: [],
+  reason: null,
+});
+const load = (band: LoadResult['band']): LoadResult => ({
+  acute: 0,
+  chronic: 0,
+  ratio: 1,
+  band,
+  missingLoad: 0,
+  evidence: [{ metric: 'acwr', from: ASOF, to: ASOF, value: 1.2, unit: 'ratio', n: 28 }],
+});
+const signal = (severity: Signal['severity']): Signal => ({
+  kind: 'rhr_up',
+  severity,
+  value: 1,
+  baseline: 0,
+  evidence: [{ metric: 'rhr', from: ASOF, to: ASOF, value: 55, unit: 'bpm', n: 3 }],
+  note: 'n',
+});
+const base = (over: Partial<CeilingInput> = {}): CeilingInput => ({
+  asOf: ASOF,
+  readiness: ready('ready'),
+  signals: [],
+  load: load('optimal'),
+  recent: [],
+  medianEasyDurationS: null,
+  ...over,
+});
+
+describe('ceilingFor readiness', () => {
+  it.each([
+    ['ready', 'hard'],
+    ['good to train', 'moderate'],
+    ['take it easy', 'easy'],
+    ['rest', 'rest'],
+  ] as const)('readiness %s caps at %s', (label, max) => {
+    expect(ceilingFor(base({ readiness: ready(label) })).max).toBe(max);
+  });
+
+  it('caps at moderate with a reason when readiness has no score', () => {
+    const c = ceilingFor(
+      base({ readiness: { score: null, label: null, components: [], reason: 'missing' } })
+    );
+    expect(c.max).toBe('moderate');
+    expect(c.causes).toContain('not enough data for readiness');
+  });
+});
+
+describe('ceilingFor signals', () => {
+  it('alert forces easy and adds the note and clinician hint', () => {
+    const c = ceilingFor(base({ signals: [signal('alert')] }));
+    expect(c.max).toBe('easy');
+    expect(c.alert).toBe(true);
+    expect(c.note).toBe(`${INFORMATIONAL_NOTE} ${CEILING_CONFIG.clinicianHint}`);
+  });
+
+  it('watch steps hard down to moderate', () => {
+    expect(ceilingFor(base({ signals: [signal('watch')] })).max).toBe('moderate');
+  });
+
+  it('watch steps moderate down to easy', () => {
+    expect(
+      ceilingFor(base({ readiness: ready('good to train'), signals: [signal('watch')] })).max
+    ).toBe('easy');
+  });
+
+  it('watch never drops easy to rest', () => {
+    expect(
+      ceilingFor(base({ readiness: ready('take it easy'), signals: [signal('watch')] })).max
+    ).toBe('easy');
+  });
+
+  it('info signals change nothing', () => {
+    const c = ceilingFor(base({ signals: [signal('info')] }));
+    expect(c.max).toBe('hard');
+    expect(c.alert).toBe(false);
+    expect(c.note).toBeUndefined();
+  });
+});
+
+describe('ceilingFor load', () => {
+  it('very_high caps at easy', () => {
+    expect(ceilingFor(base({ load: load('very_high') })).max).toBe('easy');
+  });
+
+  it('high caps at moderate', () => {
+    expect(ceilingFor(base({ load: load('high') })).max).toBe('moderate');
+  });
+
+  it('optimal and low do not cap', () => {
+    expect(ceilingFor(base({ load: load('optimal') })).max).toBe('hard');
+    expect(ceilingFor(base({ load: load('low') })).max).toBe('hard');
+  });
+});
+
+describe('ceilingFor recent hard session', () => {
+  it('today is within the 48 h window and caps at moderate', () => {
+    const c = ceilingFor(base({ recent: [{ date: ASOF, intensity: 'hard' }] }));
+    expect(c.max).toBe('moderate');
+  });
+
+  it('yesterday is within the window', () => {
+    expect(ceilingFor(base({ recent: [{ date: '2030-03-09', intensity: 'hard' }] })).max).toBe(
+      'moderate'
+    );
+  });
+
+  it('two days ago is outside the window', () => {
+    expect(ceilingFor(base({ recent: [{ date: '2030-03-08', intensity: 'hard' }] })).max).toBe(
+      'hard'
+    );
+  });
+
+  it('a moderate or unknown session does not cap', () => {
+    expect(
+      ceilingFor(
+        base({
+          recent: [
+            { date: ASOF, intensity: 'moderate' },
+            { date: ASOF, intensity: null },
+          ],
+        })
+      ).max
+    ).toBe('hard');
+  });
+
+  it('a session dated after asOf is ignored', () => {
+    expect(ceilingFor(base({ recent: [{ date: '2030-03-11', intensity: 'hard' }] })).max).toBe(
+      'hard'
+    );
+  });
+});
+
+describe('ceilingFor duration cap and minimum', () => {
+  it('easy uses the default 45 min when there is no easy history', () => {
+    const c = ceilingFor(base({ readiness: ready('take it easy') }));
+    expect(c.maxDurationS).toBe(CEILING_CONFIG.defaultEasyDurationS);
+  });
+
+  it('easy uses the user median when given', () => {
+    const c = ceilingFor(base({ readiness: ready('take it easy'), medianEasyDurationS: 1800 }));
+    expect(c.maxDurationS).toBe(1800);
+  });
+
+  it('moderate and hard have no duration cap', () => {
+    expect(ceilingFor(base({ readiness: ready('good to train') })).maxDurationS).toBeNull();
+    expect(ceilingFor(base()).maxDurationS).toBeNull();
+  });
+
+  it('the lowest cap wins across rules', () => {
+    const c = ceilingFor(
+      base({
+        readiness: ready('good to train'),
+        load: load('very_high'),
+        recent: [{ date: ASOF, intensity: 'hard' }],
+      })
+    );
+    expect(c.max).toBe('easy');
+  });
+
+  it('a rule never raises the ceiling', () => {
+    expect(ceilingFor(base({ readiness: ready('rest'), load: load('optimal') })).max).toBe('rest');
+  });
+
+  it('applied rules add evidence and causes', () => {
+    const c = ceilingFor(
+      base({ readiness: ready('good to train'), signals: [signal('alert')], load: load('high') })
+    );
+    expect(c.reasons.length).toBeGreaterThan(0);
+    expect(c.causes).toEqual(
+      expect.arrayContaining([
+        'readiness good to train',
+        'health alert signal',
+        'training load high',
+      ])
+    );
+  });
+
+  it('every reason carries numbers', () => {
+    const c = ceilingFor(
+      base({ readiness: ready('take it easy'), recent: [{ date: ASOF, intensity: 'hard' }] })
+    );
+    for (const r of c.reasons) expect(Number.isFinite(r.value)).toBe(true);
+  });
+});

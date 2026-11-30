@@ -40,6 +40,15 @@ function medianOf(rows: ActivityRow[], pick: (r: ActivityRow) => number | null):
   return median(rows.map(pick).filter((v): v is number => v !== null));
 }
 
+/** Intensity of one activity row from its zones or training effect. `null` when neither exists. */
+export function intensityOfRow(a: ActivityRow): Intensity | null {
+  return classifyIntensity({
+    zones: { z1: a.hrZone1S, z2: a.hrZone2S, z3: a.hrZone3S, z4: a.hrZone4S, z5: a.hrZone5S },
+    teAerobic: a.teAerobic,
+    teAnaerobic: a.teAnaerobic,
+  });
+}
+
 interface Group {
   family: string;
   intensity: Intensity;
@@ -62,11 +71,7 @@ export function buildLibrary(activities: ActivityRow[], asOf: string): Template[
     if (!a.date || a.date < from || a.date > asOfDay) continue;
     const family = sportFamily(a.typeKey);
     if (!family || a.durationS === null || a.durationS <= 0) continue;
-    const intensity = classifyIntensity({
-      zones: { z1: a.hrZone1S, z2: a.hrZone2S, z3: a.hrZone3S, z4: a.hrZone4S, z5: a.hrZone5S },
-      teAerobic: a.teAerobic,
-      teAnaerobic: a.teAnaerobic,
-    });
+    const intensity = intensityOfRow(a);
     if (intensity === null) continue;
     const bucket = durationBucket(a.durationS);
     const teLabel = a.teLabel ?? null;

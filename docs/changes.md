@@ -3,6 +3,25 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-39: Plan rules, intensity ceiling and today's options (Phase B)
+
+**Added:**
+
+- `src/plan/recommend/ceiling.ts`: `ceilingFor()` takes the lowest cap of readiness, signals (alert forces easy with the informational note and clinician hint; watch steps down one level), load band, and a hard session on today or yesterday. Easy/rest get a duration cap (user median easy duration, default 45 min).
+- `src/plan/recommend/explore.ts`: static `EXPLORE_CATALOG` and `pickExplore()`, which returns exactly one "new" session per day (not done in the last 90 days, within the ceiling), chosen deterministically by a hash of the day.
+- `src/plan/recommend/options.ts`: `todayOptions()` returns rest, up to 3 library sessions ranked by ceiling fit, slot fit, variety, recency and key, and one explore session. Weather input is typed but not used yet.
+- `src/plan/recommend/state.ts`: server-only `getTodayOptions()` loader.
+- `src/metrics/load-inputs.ts`: shared loader for the metrics inputs, now used by both Today and Plan.
+
+**Configuration:**
+
+- Starting values in `CEILING_CONFIG` (48 h window as today and yesterday, 45 min default easy duration). Tune on real data after GC-40.
+
+**Gotchas:**
+
+- No screen uses `getTodayOptions` yet (GC-40); knip may flag it until then.
+- `Evidence` is numeric only; rules that have no natural number use a metric name such as `readiness_score` or `days_since_hard_session`.
+
 ## GC-38: Workout library (Phase A, pure module, no UI)
 
 **Added:**

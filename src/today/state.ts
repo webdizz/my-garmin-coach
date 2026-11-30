@@ -1,22 +1,13 @@
 import 'server-only';
 import type { Db } from '../db/client';
-import { activityRepo } from '../db/repos/activity';
-import { dailyMetricRepo, sleepNightRepo, vo2maxRepo } from '../db/repos/daily-metrics';
+import { vo2maxRepo } from '../db/repos/daily-metrics';
 import { computeMetrics } from '../metrics';
-import type {
-  ActivityLoad,
-  Baseline,
-  DailyPoint,
-  MetricsResult,
-  ReadinessResult,
-  Signal,
-} from '../metrics/types';
+import { loadMetricInputs } from '../metrics/load-inputs';
+import type { Baseline, MetricsResult, ReadinessResult, Signal } from '../metrics/types';
 import { addDays, lastDays } from '../metrics/dates';
 import { getSyncStatus, type SyncStatus } from '../sync';
 import { localDay } from '../you/state';
 
-/** Days loaded for the metrics: `asOf - 34` through `asOf`, which covers 28-day load and 7-day baselines. */
-const HISTORY_DAYS = 35;
 /** VO₂max is stored only when Garmin's value changes, so the latest reading can be old. */
 const VO2_LOOKBACK_DAYS = 400;
 const VO2_TREND_DAYS = 30;
@@ -98,26 +89,15 @@ export async function getTodayState(
 ): Promise<TodayState> {
   const now = opts.now ?? new Date();
   const asOf = localDay(now);
-  const from = addDays(asOf, -(HISTORY_DAYS - 1));
-  const [metricRows, sleepRows, activityRows, vo2Rows, sync] = await Promise.all([
-    dailyMetricRepo(db).range(from, asOf),
-    sleepNightRepo(db).range(from, asOf),
-    activityRepo(db).range(from, asOf),
+  const [{ input, metricRows, sleepRows }, vo2Rows, sync] = await Promise.all([
+    loadMetricInputs(db, asOf),
     vo2maxRepo(db).range(addDays(asOf, -VO2_LOOKBACK_DAYS), asOf),
     getSyncStatus(db, { running: opts.running, now }),
   ]);
 
   const byDay = new Map(metricRows.map((r) => [r.date, r]));
   const sleepByDay = new Map(sleepRows.map((r) => [r.date, r]));
-  const hrv: DailyPoint[] = metricRows.map((r) => ({ date: r.date, value: r.hrvLastNight }));
-  const rhr: DailyPoint[] = metricRows.map((r) => ({ date: r.date, value: r.restingHr }));
-  const sleep: DailyPoint[] = sleepRows.map((r) => ({ date: r.date, value: r.sleepSeconds }));
-  const sleepScore: DailyPoint[] = sleepRows.map((r) => ({ date: r.date, value: r.score }));
-  const activities: ActivityLoad[] = activityRows.flatMap((a) =>
-    a.date === null ? [] : [{ date: a.date, load: a.trainingLoad }]
-  );
-
-  const metrics = computeMetrics({ asOf, hrv, rhr, sleep, sleepScore, activities });
+  const metrics = computeMetrics(input);
 
   const today = byDay.get(asOf);
   const sleepToday = sleepByDay.get(asOf);

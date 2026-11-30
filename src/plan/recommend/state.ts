@@ -1,0 +1,123 @@
+import 'server-only';
+import type { Db } from '../../db/client';
+import { activityRepo } from '../../db/repos/activity';
+import { youProfileRepo } from '../../db/repos/you-profile';
+import { computeMetrics } from '../../metrics';
+import { loadMetricInputs } from '../../metrics/load-inputs';
+import { addDays } from '../../metrics/dates';
+import { localDay } from '../../you/state';
+import { classifyIntensity } from '../library/classify';
+import { buildLibrary, intensityOfRow, type Template } from '../library/library';
+import { sportFamily } from '../library/sport';
+import { ceilingFor, type Ceiling, type RecentSession } from './ceiling';
+import { EXPLORE_CATALOG, pickExplore, type RecentFact } from './explore';
+import { todayOptions, type TodayOption } from './options';
+
+/** Look-back for the workout library, in local days ending today. */
+const LIBRARY_DAYS = 365;
+/** Look-back for "recently done" in explore, in local days ending today. */
+const EXPLORE_HISTORY_DAYS = 90;
+/** Shown instead of options that would be based on nothing. */
+export const LIBRARY_EMPTY_NOTE = 'Library fills in after your first syncs.';
+
+export interface TodayOptionsState {
+  asOf: string;
+  ceiling: Ceiling;
+  options: TodayOption[];
+  /** Informational note: the alert note, or the empty-library note. */
+  note?: string;
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Loads everything the Plan options need and runs the rules. Reads typed tables only. */
+export async function getTodayOptions(
+  db: Db,
+  opts: { now?: Date } = {}
+): Promise<TodayOptionsState> {
+  const now = opts.now ?? new Date();
+  const asOf = localDay(now);
+
+  const [{ input, activityRows: recentRows }, libraryRows, slots] = await Promise.all([
+    loadMetricInputs(db, asOf),
+    activityRepo(db).range(addDays(asOf, -(LIBRARY_DAYS - 1)), asOf),
+    youProfileRepo(db).activeSlots(),
+  ]);
+
+  const metrics = computeMetrics(input);
+  const library: Template[] = buildLibrary(libraryRows, asOf);
+
+  const classified = libraryRows.flatMap((a) =>
+    a.date === null
+      ? []
+      : [
+          {
+            date: a.date,
+            family: sportFamily(a.typeKey),
+            intensity: intensityOfRow(a),
+            durationS: a.durationS,
+          },
+        ]
+  );
+  const recent: RecentFact[] = classified.flatMap((c) =>
+    c.family === null ? [] : [{ family: c.family, intensity: c.intensity, date: c.date }]
+  );
+  const recentSessions: RecentSession[] = recentRows.flatMap((a) =>
+    a.date === null
+      ? []
+      : [
+          {
+            date: a.date,
+            intensity: classifyIntensity({
+              zones: {
+                z1: a.hrZone1S,
+                z2: a.hrZone2S,
+                z3: a.hrZone3S,
+                z4: a.hrZone4S,
+                z5: a.hrZone5S,
+              },
+              teAerobic: a.teAerobic,
+              teAnaerobic: a.teAnaerobic,
+            }),
+          },
+        ]
+  );
+  const easyDurations = classified.flatMap((c) =>
+    c.intensity === 'easy' && c.durationS !== null && c.durationS > 0 ? [c.durationS] : []
+  );
+
+  const ceiling = ceilingFor({
+    asOf,
+    readiness: metrics.readiness,
+    signals: metrics.signals,
+    load: metrics.load,
+    recent: recentSessions,
+    medianEasyDurationS: median(easyDurations),
+  });
+
+  const historyFrom = addDays(asOf, -(EXPLORE_HISTORY_DAYS - 1));
+  const explore = pickExplore(
+    EXPLORE_CATALOG,
+    library,
+    ceiling,
+    recent.filter((r) => r.date >= historyFrom),
+    asOf
+  );
+
+  const options = todayOptions({
+    library,
+    ceiling,
+    explore,
+    today: asOf,
+    trainingSlots: slots,
+    recentActivities: recent,
+  });
+
+  const note = library.length === 0 ? LIBRARY_EMPTY_NOTE : ceiling.note;
+  return note === undefined ? { asOf, ceiling, options } : { asOf, ceiling, options, note };
+}
