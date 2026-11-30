@@ -3,6 +3,34 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-16: Plan week and session CRUD (no schema change)
+
+**Added:**
+
+- `src/db/repos/plan.ts`: `planRepo.updateSlot` (edits only the given fields; a new `date` moves the slot to its week; `null` clears an optional field) and `planRepo.deleteSlot` (removes the slot's forecast and suggestions in one transaction, since there are no foreign keys). Done slots are refused for both
+- `PlanNotFoundError` extends `PlanStateError`: unknown ids. The route maps it to 404, other state errors to 409
+- `POST /api/plan` (`src/app/api/plan/route.ts`) dispatches `addSlot`, `updateSlot` and `deleteSlot`. Guard order copied from `/api/you`: session, cross-site origin, then validation. Minutes from the UI are converted to seconds here. Bad input returns 400 naming the field only
+- `src/plan/state.ts` (`getPlanState`): read-only week state (days, minutes per day, 80/20 split, goal, pending suggestions, stored weather limits). Moderate counts as easy. Null durations are excluded from load and split
+- `src/plan/week.ts`, `src/plan/format.ts`, `src/plan/actions.tsx` (`SessionSheet` add/edit form, `DeleteSession` with confirm; `useTransition` + `router.refresh()`, `role="alert"` on refusal)
+- `src/app/plan/plan-body.tsx` renders from `PlanState`: week strip with prev/next links (`?week=`, `?day=`), inline add/edit/delete, read-only pending suggestions, week load bars in minutes. Empty states for no sessions and no intensity
+- The mock `PLAN`, `PlanDay` and `hardSharePercent` are removed from `src/mock/screens.ts`
+
+**Behaviour:**
+
+- The header shows the active goal's event, or "No goal set". There is no "week N of M": the goal does not store a block length
+- The forecast badge appears only when a `weather_forecast` row exists for the slot (real forecasts are GC-15)
+- Pending suggestions are shown read-only. Apply and Keep stay in GC-17
+- The 80/20 split counts moderate as easy. This is a product call, and the screen now says so under the week load
+- 0 minutes means "no duration" (stored as null). It shows "No duration", and it is excluded from the load and the split
+
+**Gotchas:**
+
+- No schema change and no migration
+- The plan doc's "week 3 of 8" was dropped as an invented number; the week's date range is shown instead
+- Apply/Keep is still GC-17
+- **Behaviour change from the previous Plan screen:** the Apply and Keep buttons on suggested changes are gone. Pending suggestions are now read-only text until GC-17. This is deliberate, so anyone looking for the buttons knows where they went
+- The forecast read is one query per week (`planRepo.forecastsForSlots`), not one query per slot
+
 ## GC-30: Plan tables, suggestion rules and weather rows (not wired to UI)
 
 **Added:**

@@ -1,4 +1,4 @@
-import { hardSharePercent, PLAN, TRENDS_RANGES, trendsSeries } from '../screens';
+import { TRENDS_RANGES, trendsSeries } from '../screens';
 import { series } from '../series';
 
 describe('mock series', () => {
@@ -8,23 +8,6 @@ describe('mock series', () => {
 
   it('returns the requested length', () => {
     expect(series(30, 0, 1, 0, 1)).toHaveLength(30);
-  });
-});
-
-describe('plan mock', () => {
-  it('has seven days, Monday first', () => {
-    expect(PLAN.week).toHaveLength(7);
-    expect(PLAN.week[0]?.weekday).toBe('Mon');
-    expect(PLAN.week[6]?.weekday).toBe('Sun');
-  });
-
-  it('computes the hard share from minutes', () => {
-    // 55 hard of 270 planned minutes (45+55+45+30+95): 20%.
-    expect(hardSharePercent(PLAN.week)).toBe(20);
-  });
-
-  it('returns 0 for a week with no planned minutes', () => {
-    expect(hardSharePercent([])).toBe(0);
   });
 });
 

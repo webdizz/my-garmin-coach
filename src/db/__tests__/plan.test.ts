@@ -251,6 +251,84 @@ describe('plan suggestions', () => {
   });
 });
 
+describe('plan slot edits', () => {
+  it('changes only the given fields and keeps the rest', async () => {
+    const { repo, slot } = await setup();
+    const row = await repo.updateSlot(slot.id, { intensity: 'hard' });
+    expect(row).toMatchObject({ intensity: 'hard', sport: 'running', durationS: 2700, date: TUE });
+  });
+
+  it('clears an optional field when given null', async () => {
+    const { repo, slot } = await setup();
+    const row = await repo.updateSlot(slot.id, { durationS: null, sessionType: null });
+    expect(row).toMatchObject({ durationS: null, sessionType: null });
+  });
+
+  it('moves the slot to the week of a new date', async () => {
+    const { repo, slot } = await setup();
+    const NEXT = '2030-03-11'; // Monday of the following week
+    const row = await repo.updateSlot(slot.id, { date: NEXT });
+    expect(row).toMatchObject({ date: NEXT, weekStart: NEXT });
+    expect(await repo.slotsForWeek(WEEK)).toHaveLength(0);
+  });
+
+  it('refuses a done slot and leaves it as it was', async () => {
+    const { repo, slot } = await setup();
+    await repo.setSlotStatus(slot.id, 'done');
+    await expect(repo.updateSlot(slot.id, { sport: 'cycling' })).rejects.toThrow(PlanStateError);
+    expect(await repo.slot(slot.id)).toMatchObject({ sport: 'running', status: 'done' });
+  });
+
+  it('rejects an unknown field, an empty edit and a bad value, naming the field only', async () => {
+    const { repo, slot } = await setup();
+    await expect(repo.updateSlot(slot.id, { status: 'done' })).rejects.toThrow(
+      'status is not a session field'
+    );
+    await expect(repo.updateSlot(slot.id, {})).rejects.toThrow('changes no field');
+    await expect(repo.updateSlot(slot.id, { durationS: 1.5 })).rejects.toThrow('durationS');
+    await expect(repo.updateSlot(slot.id, { intensity: 'max' })).rejects.toThrow('intensity');
+    await expect(repo.updateSlot(slot.id, { date: '2030-02-30' })).rejects.toThrow(DayInputError);
+  });
+
+  it('throws a not-found error for an unknown slot id', async () => {
+    const { repo } = await setup();
+    await expect(repo.updateSlot(UNKNOWN_ID, { sport: 'x' })).rejects.toThrow('slot id not found');
+  });
+
+  it('deletes a planned slot and cascades its forecast and suggestions', async () => {
+    const { db, repo, slot } = await setup();
+    await repo.recordForecast(
+      slot.id,
+      { fetchedAt: new Date('2030-03-05T12:00:00Z'), tempC: 20 },
+      DEFAULT_WEATHER_LIMITS
+    );
+    await repo.propose({
+      slotId: slot.id,
+      proposedChange: CHANGE,
+      reason: 'Rain',
+      metricsUsed: METRIC,
+    });
+    await repo.deleteSlot(slot.id);
+    expect(await repo.slot(slot.id)).toBeUndefined();
+    expect(
+      await db.select().from(planSuggestion).where(eq(planSuggestion.slotId, slot.id))
+    ).toEqual([]);
+    expect(await repo.forecastFor(slot.id)).toBeUndefined();
+  });
+
+  it('refuses to delete a done slot', async () => {
+    const { repo, slot } = await setup();
+    await repo.setSlotStatus(slot.id, 'done');
+    await expect(repo.deleteSlot(slot.id)).rejects.toThrow(PlanStateError);
+    expect(await repo.slot(slot.id)).toBeDefined();
+  });
+
+  it('throws a not-found error when deleting an unknown slot', async () => {
+    const { repo } = await setup();
+    await expect(repo.deleteSlot(UNKNOWN_ID)).rejects.toThrow('slot id not found');
+  });
+});
+
 describe('weather forecasts', () => {
   const NOW = new Date('2030-03-05T12:00:00Z');
   const minutesBefore = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);

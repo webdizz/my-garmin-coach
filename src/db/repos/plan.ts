@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, lte } from 'drizzle-orm';
 import type { Db } from '../client';
 import {
   activity,
@@ -38,6 +38,9 @@ export class PlanStateError extends Error {}
 
 /** Bad input to a plan call. The message names the field only, never the value. */
 export class PlanInputError extends Error {}
+
+/** An id names no row. Routes map this to 404, unlike other state errors (409). */
+export class PlanNotFoundError extends PlanStateError {}
 
 /** Forecast values as the caller has them. `null` = not reported. */
 export interface ForecastInput {
@@ -159,7 +162,7 @@ function restoreValues(
 
 async function suggestionOrThrow(tx: Tx, id: string): Promise<PlanSuggestionRow> {
   const row = (await tx.select().from(planSuggestion).where(eq(planSuggestion.id, id))).at(0);
-  if (!row) throw new PlanStateError('suggestion id not found');
+  if (!row) throw new PlanNotFoundError('suggestion id not found');
   return row;
 }
 
@@ -201,6 +204,57 @@ async function nextDecisionTime(tx: Tx, slotId: string): Promise<Date> {
     0
   );
   return new Date(Math.max(Date.now(), latest + 1));
+}
+
+/** Fields a session edit may change. `weekStart` is derived from `date`, never set directly. */
+type SlotEditKey = 'date' | 'sport' | 'sessionType' | 'durationS' | 'intensity';
+const SLOT_EDIT_KEYS: readonly SlotEditKey[] = [
+  'date',
+  'sport',
+  'sessionType',
+  'durationS',
+  'intensity',
+];
+
+/** A parsed session edit. `null` clears a nullable field; absent keys stay as stored. */
+export interface SlotEdit {
+  date?: string;
+  sport?: string;
+  sessionType?: string | null;
+  durationS?: number | null;
+  intensity?: Intensity | null;
+}
+
+/** Checks a session edit. Unknown keys are refused; `null` clears a nullable field. */
+function parseSlotEdit(input: Record<string, unknown>): SlotEdit {
+  for (const key of Object.keys(input)) {
+    if (!(SLOT_EDIT_KEYS as readonly string[]).includes(key)) {
+      throw new PlanInputError(`${key} is not a session field`);
+    }
+  }
+  const patch: SlotEdit = {};
+  if (input.date !== undefined) patch.date = parseDay(input.date, 'date');
+  if (input.sport !== undefined) patch.sport = text(input.sport, 'sport', MAX_TEXT);
+  if (input.sessionType !== undefined) {
+    patch.sessionType = optional(input.sessionType, (v) => text(v, 'sessionType', MAX_TEXT));
+  }
+  if (input.durationS !== undefined) {
+    patch.durationS = optional(input.durationS, (v) => wholeSeconds(v, 'durationS'));
+  }
+  if (input.intensity !== undefined) {
+    patch.intensity = optional(input.intensity, (v) =>
+      enumValue<Intensity>(v, 'intensity', INTENSITIES)
+    );
+  }
+  if (Object.keys(patch).length === 0) throw new PlanInputError('session edit changes no field');
+  return patch;
+}
+
+async function slotOrThrow(tx: Tx, slotId: string): Promise<PlanSlotRow> {
+  const id = text(slotId, 'slotId', MAX_ID);
+  const row = (await tx.select().from(planSlot).where(eq(planSlot.id, id))).at(0);
+  if (!row) throw new PlanNotFoundError('slot id not found');
+  return row;
 }
 
 export function planRepo(db: Db) {
@@ -307,12 +361,43 @@ export function planRepo(db: Db) {
         .orderBy(asc(planSlot.date), asc(planSlot.id));
     },
 
+    /**
+     * Edits a planned session. Only the given fields change; `null` clears an optional field.
+     * A new `date` moves the slot to the week that contains it. Done slots are refused.
+     */
+    async updateSlot(slotId: string, input: Record<string, unknown>): Promise<PlanSlotRow> {
+      const patch = parseSlotEdit(input);
+      return db.transaction(async (tx) => {
+        const slot = await slotOrThrow(tx, slotId);
+        if (slot.status === 'done') throw new PlanStateError('slot is done; it cannot be edited');
+        const values: Partial<typeof planSlot.$inferInsert> = { ...patch };
+        if (patch.date !== undefined) values.weekStart = mondayOf(patch.date);
+        const [row] = await tx
+          .update(planSlot)
+          .set(values)
+          .where(eq(planSlot.id, slot.id))
+          .returning();
+        return row;
+      });
+    },
+
+    /** Deletes a planned session with its forecast and suggestions (no foreign keys). Done slots are refused. */
+    async deleteSlot(slotId: string): Promise<void> {
+      await db.transaction(async (tx) => {
+        const slot = await slotOrThrow(tx, slotId);
+        if (slot.status === 'done') throw new PlanStateError('slot is done; it cannot be deleted');
+        await tx.delete(weatherForecast).where(eq(weatherForecast.slotId, slot.id));
+        await tx.delete(planSuggestion).where(eq(planSuggestion.slotId, slot.id));
+        await tx.delete(planSlot).where(eq(planSlot.id, slot.id));
+      });
+    },
+
     async setSlotStatus(slotId: string, status: unknown): Promise<PlanSlotRow> {
       const value = enumValue<SlotStatus>(status, 'status', SLOT_STATUSES);
       const row = (
         await db.update(planSlot).set({ status: value }).where(eq(planSlot.id, slotId)).returning()
       ).at(0);
-      if (!row) throw new PlanStateError('slot id not found');
+      if (!row) throw new PlanNotFoundError('slot id not found');
       return row;
     },
 
@@ -322,7 +407,7 @@ export function planRepo(db: Db) {
       const slot = (
         await db.select({ id: planSlot.id }).from(planSlot).where(eq(planSlot.id, slotId))
       ).at(0);
-      if (!slot) throw new PlanStateError('slot id not found');
+      if (!slot) throw new PlanNotFoundError('slot id not found');
       await assertRef(
         db.select({ id: activity.id }).from(activity).where(eq(activity.id, id)).limit(1),
         'activityId does not match an activity'
@@ -349,7 +434,7 @@ export function planRepo(db: Db) {
       const slot = (
         await db.select({ id: planSlot.id }).from(planSlot).where(eq(planSlot.id, slotId))
       ).at(0);
-      if (!slot) throw new PlanStateError('slot id not found');
+      if (!slot) throw new PlanNotFoundError('slot id not found');
       const [row] = await db
         .insert(planSuggestion)
         .values({ slotId, proposedChange, reason, metricsUsed })
@@ -383,7 +468,7 @@ export function planRepo(db: Db) {
         const slot = (
           await tx.select().from(planSlot).where(eq(planSlot.id, suggestion.slotId))
         ).at(0);
-        if (!slot) throw new PlanStateError('slot id not found');
+        if (!slot) throw new PlanNotFoundError('slot id not found');
         if (slot.status === 'done') {
           throw new PlanStateError('slot is done; a suggestion cannot change it');
         }
@@ -442,7 +527,7 @@ export function planRepo(db: Db) {
         const slot = (
           await tx.select().from(planSlot).where(eq(planSlot.id, suggestion.slotId))
         ).at(0);
-        if (!slot) throw new PlanStateError('slot id not found');
+        if (!slot) throw new PlanNotFoundError('slot id not found');
         await tx
           .update(planSlot)
           .set(restoreValues(suggestion.proposedChange, suggestion.previousSnapshot, slot))
@@ -480,7 +565,7 @@ export function planRepo(db: Db) {
       const slot = (
         await db.select({ id: planSlot.id }).from(planSlot).where(eq(planSlot.id, slotId))
       ).at(0);
-      if (!slot) throw new PlanStateError('slot id not found');
+      if (!slot) throw new PlanNotFoundError('slot id not found');
       const ok = weatherOk({ tempC, precipMm }, limits);
       const values = {
         slotId,
@@ -504,6 +589,15 @@ export function planRepo(db: Db) {
         .from(weatherForecast)
         .where(eq(weatherForecast.slotId, slotId));
       return row;
+    },
+
+    /** Forecasts for many slots in one query. Slots without a forecast are absent from the result. */
+    async forecastsForSlots(slotIds: readonly string[]): Promise<WeatherForecastRow[]> {
+      if (slotIds.length === 0) return [];
+      return db
+        .select()
+        .from(weatherForecast)
+        .where(inArray(weatherForecast.slotId, [...slotIds]));
     },
 
     /** Forecasts older than 6 hours at `now`. The caller decides when to fetch again. */
