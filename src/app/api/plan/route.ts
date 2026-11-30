@@ -2,6 +2,8 @@ import { requireSession } from '@/auth';
 import { getDb } from '@/db';
 import { DayInputError } from '@/db/repos/day';
 import { planRepo, PlanInputError, PlanNotFoundError, PlanStateError } from '@/db/repos/plan';
+import { isPickOptionId } from '@/plan/pick-id';
+import { getTodayOptions } from '@/plan/recommend/state';
 
 /** Same guard order as /api/you: session, then cross-site origin, then body validation. */
 function isCrossSite(origin: string | null, host: string | null): boolean {
@@ -15,27 +17,7 @@ function isCrossSite(origin: string | null, host: string | null): boolean {
 
 const bad = (message: string) => Response.json({ error: message }, { status: 400 });
 
-/**
- * Minutes from the UI become seconds for storage. A whole number of minutes is accepted.
- * 0 and null both mean "no duration" and are stored as null.
- */
-function minutesToSeconds(value: unknown): number | null {
-  if (value === null) return null;
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    throw new PlanInputError('minutes must be a whole number of minutes');
-  }
-  return value === 0 ? null : value * 60;
-}
-
-/** Copies only the session fields, converting minutes, so the repo sees its own field names. */
-function sessionFields(input: Record<string, unknown>): Record<string, unknown> {
-  const fields: Record<string, unknown> = {};
-  for (const key of ['date', 'sport', 'sessionType', 'intensity'] as const) {
-    if (input[key] !== undefined) fields[key] = input[key];
-  }
-  if (input.minutes !== undefined) fields.durationS = minutesToSeconds(input.minutes);
-  return fields;
-}
+const MAX_OPTION_ID = 64;
 
 function errorResponse(err: unknown): Response {
   if (err instanceof PlanNotFoundError)
@@ -43,6 +25,31 @@ function errorResponse(err: unknown): Response {
   if (err instanceof PlanStateError) return Response.json({ error: err.message }, { status: 409 });
   if (err instanceof PlanInputError || err instanceof DayInputError) return bad(err.message);
   throw err;
+}
+
+/**
+ * Picks one of today's options. The option is looked up on the server, so the phone cannot pick
+ * something the ceiling does not allow. The date is today's local day, never taken from the client.
+ */
+async function pick(id: unknown): Promise<Response> {
+  if (typeof id !== 'string' || id.length === 0 || id.length > MAX_OPTION_ID) {
+    return bad('id is required');
+  }
+  const db = await getDb();
+  const state = await getTodayOptions(db);
+  const option = state.options.find((o) => o.id === id);
+  if (!option) return bad("id is not one of today's options");
+  await planRepo(db).pickToday(
+    {
+      date: state.asOf,
+      sport: option.family,
+      sessionType: option.id,
+      durationS: option.durationS,
+      intensity: option.intensity === 'rest' ? null : option.intensity,
+    },
+    isPickOptionId
+  );
+  return Response.json({ ok: true }, { status: 201 });
 }
 
 export async function POST(request: Request) {
@@ -55,27 +62,15 @@ export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (body === null || typeof body !== 'object') return bad('body must be a JSON object');
   const input = body as Record<string, unknown>;
-  const repo = planRepo(await getDb());
 
   try {
     switch (input.action) {
-      case 'addSlot': {
-        const row = await repo.addSlot({
-          weekStart: input.weekStart,
-          ...sessionFields(input),
-          date: input.date,
-          sport: input.sport,
-        });
-        return Response.json({ ok: true, id: row.id }, { status: 201 });
-      }
-      case 'updateSlot': {
-        if (typeof input.id !== 'string') return bad('id is required');
-        await repo.updateSlot(input.id, sessionFields(input));
-        return Response.json({ ok: true });
-      }
-      case 'deleteSlot': {
-        if (typeof input.id !== 'string') return bad('id is required');
-        await repo.deleteSlot(input.id);
+      case 'pick':
+        return await pick(input.id);
+      case 'unpick': {
+        const db = await getDb();
+        const state = await getTodayOptions(db);
+        await planRepo(db).unpickToday(state.asOf, isPickOptionId);
         return Response.json({ ok: true });
       }
       default:

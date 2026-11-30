@@ -1,5 +1,6 @@
 import type { Db } from '../db/client';
 import { rawJsonRepo } from '../db/repos/raw-json';
+import { matchPicks } from '../plan/match';
 import { projectDays, projectFitnessAge } from '../project';
 import { syncRunRepo } from '../db/repos/sync-run';
 import type { SyncRunRow } from '../db/schema';
@@ -95,6 +96,20 @@ async function projectRun(db: Db, days: string[], today: Date, errors: string[])
   }
 }
 
+/**
+ * Links open plan picks to the activities just stored (GC-41). Runs after projection so the typed
+ * activities exist. A failure is a run error (`[match]`) and does not fail the pull or the projection.
+ */
+async function matchRun(db: Db, days: string[], errors: string[]): Promise<void> {
+  if (days.length === 0) return;
+  try {
+    const { matched } = await matchPicks(db, days);
+    if (matched > 0) console.info(`[sync] matched ${matched} plan picks`);
+  } catch (err) {
+    errors.push(`[match] ${describeError(err)}`);
+  }
+}
+
 export function createSyncService(options: SyncServiceOptions): SyncService {
   const { db, client, specs = KIND_SPECS } = options;
   const now = options.now ?? (() => new Date());
@@ -149,6 +164,7 @@ export function createSyncService(options: SyncServiceOptions): SyncService {
     }
 
     await projectRun(db, [...storedDays], today, errors);
+    await matchRun(db, [...storedDays], errors);
 
     const error = errors.length ? errors.join('; ').slice(0, MAX_ERROR_LENGTH) : undefined;
     const errorCode = keyInvalid ? 'keyInvalid' : undefined;

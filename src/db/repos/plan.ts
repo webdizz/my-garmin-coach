@@ -28,6 +28,9 @@ const MAX_REASON = 500;
 const MAX_ID = 26;
 const PATCH_KEYS = ['date', 'sport', 'sessionType', 'durationS', 'intensity'] as const;
 
+/** True when a slot's sessionType is a pick option id (GC-41). Passed in: the repo does not import the library. */
+type IsPickId = (sessionType: string | null) => boolean;
+
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type PlanWeekStatus = (typeof PLAN_WEEK_STATUSES)[number];
 type SlotStatus = (typeof SLOT_STATUSES)[number];
@@ -206,55 +209,12 @@ async function nextDecisionTime(tx: Tx, slotId: string): Promise<Date> {
   return new Date(Math.max(Date.now(), latest + 1));
 }
 
-/** Fields a session edit may change. `weekStart` is derived from `date`, never set directly. */
-type SlotEditKey = 'date' | 'sport' | 'sessionType' | 'durationS' | 'intensity';
-const SLOT_EDIT_KEYS: readonly SlotEditKey[] = [
-  'date',
-  'sport',
-  'sessionType',
-  'durationS',
-  'intensity',
-];
-
-/** A parsed session edit. `null` clears a nullable field; absent keys stay as stored. */
-export interface SlotEdit {
-  date?: string;
-  sport?: string;
-  sessionType?: string | null;
-  durationS?: number | null;
-  intensity?: Intensity | null;
-}
-
-/** Checks a session edit. Unknown keys are refused; `null` clears a nullable field. */
-function parseSlotEdit(input: Record<string, unknown>): SlotEdit {
-  for (const key of Object.keys(input)) {
-    if (!(SLOT_EDIT_KEYS as readonly string[]).includes(key)) {
-      throw new PlanInputError(`${key} is not a session field`);
-    }
-  }
-  const patch: SlotEdit = {};
-  if (input.date !== undefined) patch.date = parseDay(input.date, 'date');
-  if (input.sport !== undefined) patch.sport = text(input.sport, 'sport', MAX_TEXT);
-  if (input.sessionType !== undefined) {
-    patch.sessionType = optional(input.sessionType, (v) => text(v, 'sessionType', MAX_TEXT));
-  }
-  if (input.durationS !== undefined) {
-    patch.durationS = optional(input.durationS, (v) => wholeSeconds(v, 'durationS'));
-  }
-  if (input.intensity !== undefined) {
-    patch.intensity = optional(input.intensity, (v) =>
-      enumValue<Intensity>(v, 'intensity', INTENSITIES)
-    );
-  }
-  if (Object.keys(patch).length === 0) throw new PlanInputError('session edit changes no field');
-  return patch;
-}
-
-async function slotOrThrow(tx: Tx, slotId: string): Promise<PlanSlotRow> {
-  const id = text(slotId, 'slotId', MAX_ID);
-  const row = (await tx.select().from(planSlot).where(eq(planSlot.id, id))).at(0);
-  if (!row) throw new PlanNotFoundError('slot id not found');
-  return row;
+/** Deletes plan slots with their forecasts and suggestions (no foreign keys). Empty list is a no-op. */
+async function deleteSlotRows(tx: Tx, slotIds: readonly string[]): Promise<void> {
+  if (slotIds.length === 0) return;
+  await tx.delete(weatherForecast).where(inArray(weatherForecast.slotId, [...slotIds]));
+  await tx.delete(planSuggestion).where(inArray(planSuggestion.slotId, [...slotIds]));
+  await tx.delete(planSlot).where(inArray(planSlot.id, [...slotIds]));
 }
 
 export function planRepo(db: Db) {
@@ -362,33 +322,120 @@ export function planRepo(db: Db) {
     },
 
     /**
-     * Edits a planned session. Only the given fields change; `null` clears an optional field.
-     * A new `date` moves the slot to the week that contains it. Done slots are refused.
+     * Today's pick: replaces any open pick on `date` with one new slot (GC-41). A `done` pick means
+     * it was matched to an activity, so it is refused. Only planned picks are removed, with their
+     * forecast and suggestions. Manual slots (not option ids) on the date are left alone.
      */
-    async updateSlot(slotId: string, input: Record<string, unknown>): Promise<PlanSlotRow> {
-      const patch = parseSlotEdit(input);
+    async pickToday(
+      input: {
+        date: unknown;
+        sport: unknown;
+        sessionType?: unknown;
+        durationS?: unknown;
+        intensity?: unknown;
+      },
+      isPickId: IsPickId
+    ): Promise<PlanSlotRow> {
+      const date = parseDay(input.date, 'date');
+      const weekStart = mondayOf(date);
+      const values = {
+        weekStart,
+        date,
+        sport: text(input.sport, 'sport', MAX_TEXT),
+        sessionType: optional(input.sessionType, (v) => text(v, 'sessionType', MAX_TEXT)),
+        durationS: optional(input.durationS, (v) => wholeSeconds(v, 'durationS')),
+        intensity: optional(input.intensity, (v) =>
+          enumValue<Intensity>(v, 'intensity', INTENSITIES)
+        ),
+      };
+      await planRepo(db).upsertWeek(weekStart);
       return db.transaction(async (tx) => {
-        const slot = await slotOrThrow(tx, slotId);
-        if (slot.status === 'done') throw new PlanStateError('slot is done; it cannot be edited');
-        const values: Partial<typeof planSlot.$inferInsert> = { ...patch };
-        if (patch.date !== undefined) values.weekStart = mondayOf(patch.date);
-        const [row] = await tx
-          .update(planSlot)
-          .set(values)
-          .where(eq(planSlot.id, slot.id))
-          .returning();
+        const today = await tx.select().from(planSlot).where(eq(planSlot.date, date));
+        if (today.some((row) => row.status === 'done' && isPickId(row.sessionType))) {
+          throw new PlanStateError("today's pick is done");
+        }
+        await deleteSlotRows(
+          tx,
+          today
+            .filter((row) => row.status === 'planned' && isPickId(row.sessionType))
+            .map((row) => row.id)
+        );
+        const [row] = await tx.insert(planSlot).values(values).returning();
         return row;
       });
     },
 
-    /** Deletes a planned session with its forecast and suggestions (no foreign keys). Done slots are refused. */
-    async deleteSlot(slotId: string): Promise<void> {
+    /** Removes today's open pick. A `done` pick is refused; no pick is a no-op. */
+    async unpickToday(input: unknown, isPickId: IsPickId): Promise<void> {
+      const date = parseDay(input, 'date');
       await db.transaction(async (tx) => {
-        const slot = await slotOrThrow(tx, slotId);
-        if (slot.status === 'done') throw new PlanStateError('slot is done; it cannot be deleted');
-        await tx.delete(weatherForecast).where(eq(weatherForecast.slotId, slot.id));
-        await tx.delete(planSuggestion).where(eq(planSuggestion.slotId, slot.id));
-        await tx.delete(planSlot).where(eq(planSlot.id, slot.id));
+        const rows = (await tx.select().from(planSlot).where(eq(planSlot.date, date))).filter(
+          (row) => isPickId(row.sessionType)
+        );
+        if (rows.length > 0 && rows.every((row) => row.status === 'done')) {
+          throw new PlanStateError("today's pick is done; it cannot be removed");
+        }
+        await deleteSlotRows(
+          tx,
+          rows.filter((row) => row.status === 'planned').map((row) => row.id)
+        );
+      });
+    },
+
+    /**
+     * The pick stored for `date`, planned or done. Skipped and manual slots are ignored, so a skipped
+     * row never hides a new pick. Undefined when there is none.
+     */
+    async pickFor(date: unknown, isPickId: IsPickId): Promise<PlanSlotRow | undefined> {
+      const rows = await db
+        .select()
+        .from(planSlot)
+        .where(eq(planSlot.date, parseDay(date, 'date')))
+        .orderBy(asc(planSlot.id));
+      return rows
+        .filter(
+          (row) => (row.status === 'planned' || row.status === 'done') && isPickId(row.sessionType)
+        )
+        .at(-1);
+    },
+
+    /**
+     * Links each planned pick on `date` to the first activity that day whose family matches the
+     * pick's sport, and marks it `done`. Manual slots are not matched. Writes only plan_slot; never
+     * touches activities. Returns the number of slots matched. `familyOf` and `isPickId` are passed
+     * in so the repo does not import the library.
+     */
+    async matchDone(
+      date: unknown,
+      familyOf: (typeKey: string | null) => string | null,
+      isPickId: IsPickId
+    ): Promise<number> {
+      const day = parseDay(date, 'date');
+      return db.transaction(async (tx) => {
+        const slots = (
+          await tx
+            .select()
+            .from(planSlot)
+            .where(and(eq(planSlot.date, day), eq(planSlot.status, 'planned')))
+            .orderBy(asc(planSlot.id))
+        ).filter((slot) => isPickId(slot.sessionType));
+        if (slots.length === 0) return 0;
+        const acts = await tx
+          .select({ id: activity.id, typeKey: activity.typeKey })
+          .from(activity)
+          .where(eq(activity.date, day))
+          .orderBy(asc(activity.startTime), asc(activity.id));
+        let matched = 0;
+        for (const slot of slots) {
+          const hit = acts.find((a) => familyOf(a.typeKey) === slot.sport);
+          if (!hit) continue;
+          await tx
+            .update(planSlot)
+            .set({ status: 'done', activityId: hit.id })
+            .where(eq(planSlot.id, slot.id));
+          matched++;
+        }
+        return matched;
       });
     },
 

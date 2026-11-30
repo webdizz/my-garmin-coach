@@ -1,23 +1,83 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createTestDb } from '@/db/testing';
 import type { Db } from '@/db/client';
+import { activityRepo } from '@/db/repos/activity';
 import { planRepo } from '@/db/repos/plan';
-import { youProfileRepo } from '@/db/repos/you-profile';
+import type { TodayOptionsState } from '@/plan/recommend/state';
 import { PlanBody } from '../plan-body';
+import { isPickOptionId } from '@/plan/pick-id';
 
 const dbRef: { db?: Db } = {};
-function requireDb(): Db {
-  if (!dbRef.db) throw new Error('test DB not initialised');
-  return dbRef.db;
-}
 jest.mock('server-only', () => ({}));
 jest.mock('next/server', () => ({ connection: () => Promise.resolve() }));
 jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 
-// Synthetic data only. The week of 4 March 2030 is fixed so the test does not depend on today.
+// Fixed today options so the card content is deterministic. Real rules are covered in plan/recommend.
+const todayState: TodayOptionsState = {
+  asOf: '2030-03-05',
+  ceiling: {
+    max: 'easy',
+    maxDurationS: 2700,
+    causes: ['readiness take it easy'],
+    reasons: [
+      { metric: 'readiness', from: '2030-03-05', to: '2030-03-05', value: 42, unit: 'score', n: 7 },
+    ],
+    alert: false,
+  },
+  note: 'Informational only.',
+  options: [
+    {
+      id: 'run-long-easy',
+      source: 'library',
+      family: 'run',
+      label: 'Long easy run · 45 min',
+      intensity: 'easy',
+      durationS: 2700,
+      reason: 'Done 6 times in the last year.',
+      evidence: [
+        {
+          metric: 'library_sessions',
+          from: '2030-03-01',
+          to: '2030-03-01',
+          value: 6,
+          unit: 'sessions',
+          n: 6,
+        },
+      ],
+    },
+    {
+      id: 'mobility-yoga',
+      source: 'explore',
+      family: 'mobility',
+      label: 'Easy yoga · 30 min',
+      intensity: 'easy',
+      durationS: 1800,
+      reason: 'Low load, good on a tired day.',
+      evidence: [],
+    },
+    {
+      id: 'rest',
+      source: 'rest',
+      family: 'rest',
+      label: 'Rest',
+      intensity: 'rest',
+      durationS: null,
+      reason: 'Rest is always an option.',
+      evidence: [],
+    },
+  ],
+};
+jest.mock('@/plan/recommend/state', () => ({
+  getTodayOptions: jest.fn(async () => todayState),
+}));
+
+// Synthetic data only. Week of 4 March 2030, "today" is Tue 5 March 2030 at noon local time.
 const WEEK = '2030-03-04';
+const MON = '2030-03-04';
+const TUE = '2030-03-05';
+const NOON = new Date(2030, 2, 5, 12, 0);
 
 /** Renders the async body directly; the page itself only wraps it in Suspense. */
 async function renderPlan(query: Record<string, string> = {}) {
@@ -27,98 +87,114 @@ async function renderPlan(query: Record<string, string> = {}) {
 
 describe('Plan page', () => {
   beforeEach(async () => {
+    jest.useFakeTimers({ now: NOON, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     dbRef.db = await createTestDb();
   });
 
-  it('renders the week range from the query and the week strip', async () => {
-    await renderPlan({ week: WEEK, day: '2030-03-05' });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('renders the week range, the week strip and the header', async () => {
+    await renderPlan({ week: WEEK, day: TUE });
     expect(screen.getByRole('heading', { name: 'Plan' })).toBeInTheDocument();
     expect(screen.getByText('4 – 10 Mar 2030')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Week' })).toBeInTheDocument();
   });
 
-  it('shows empty states for a week with no sessions', async () => {
-    await renderPlan({ week: WEEK, day: '2030-03-05' });
-    expect(screen.getByText('No sessions planned for this day.')).toBeInTheDocument();
-    expect(screen.getByText('No goal set')).toBeInTheDocument();
-    expect(screen.getByText('No intensity set yet.')).toBeInTheDocument();
+  it('shows the today card with the limit, the note and the options', async () => {
+    await renderPlan({ week: WEEK, day: TUE });
+    expect(screen.getByText('Limit: easy. readiness take it easy.')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('Informational only.');
+    expect(screen.getByText('Long easy run · 45 min')).toBeInTheDocument();
+    expect(screen.getAllByText('Rest').length).toBeGreaterThan(0);
   });
 
-  it('lists the selected day sessions with minutes and an edit control', async () => {
-    const repo = planRepo(requireDb());
-    await repo.addSlot({
-      weekStart: WEEK,
-      date: '2030-03-05',
-      sport: 'running',
-      sessionType: 'Easy run',
+  it('tags the explore option NEW and offers Pick on every option', async () => {
+    await renderPlan({ week: WEEK, day: TUE });
+    const yoga = screen.getByText('Easy yoga · 30 min').closest('div') as HTMLElement;
+    expect(within(yoga).getByText('NEW')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pick Long easy run · 45 min' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pick Rest' })).toBeInTheDocument();
+  });
+
+  it('collapses the evidence under "Numbers used"', async () => {
+    await renderPlan({ week: WEEK, day: TUE });
+    const details = screen.getAllByText('Numbers used');
+    expect(details.length).toBeGreaterThan(0);
+    expect(details[0].closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(/library sessions 6 sessions/)).toBeInTheDocument();
+  });
+
+  it('has no add, edit or delete session controls', async () => {
+    await renderPlan({ week: WEEK, day: TUE });
+    expect(screen.queryByRole('button', { name: /add|edit|delete/i })).toBeNull();
+    expect(screen.queryByText(/add session/i)).toBeNull();
+  });
+
+  it('shows PICKED with Undo for today’s open pick', async () => {
+    await planRepo(dbRef.db as Db).pickToday(
+      {
+        date: TUE,
+        sport: 'run',
+        sessionType: 'run-long-easy',
+        durationS: 2700,
+        intensity: 'easy',
+      },
+      isPickOptionId
+    );
+    await renderPlan({ week: WEEK, day: TUE });
+    const card = screen.getByText('Long easy run · 45 min').closest('div') as HTMLElement;
+    expect(within(card).getByText('PICKED')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pick Long easy run · 45 min' })).toBeNull();
+  });
+
+  it('shows a past day’s real activity with no pick', async () => {
+    await activityRepo(dbRef.db as Db).upsert('mon-run', {
+      date: MON,
+      typeKey: 'running',
       durationS: 2700,
-      intensity: 'easy',
     });
-    await renderPlan({ week: WEEK, day: '2030-03-05' });
-    expect(screen.getByText('Easy run')).toBeInTheDocument();
-    expect(screen.getByText('running · 45 min · Easy')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete Easy run' })).toBeInTheDocument();
+    await renderPlan({ week: WEEK, day: MON });
+    expect(screen.getByText('run')).toBeInTheDocument();
+    expect(screen.getAllByText('45 min').length).toBeGreaterThan(0);
   });
 
-  it('shows the goal in the header and the week load in minutes', async () => {
-    await youProfileRepo(requireDb()).setGoal({
-      event: 'Half marathon',
-      date: '2030-10-12',
-      target: null,
+  it('says no activities were recorded for a past day with a pick but no activity', async () => {
+    await planRepo(dbRef.db as Db).addSlot({ weekStart: WEEK, date: MON, sport: 'run' });
+    await renderPlan({ week: WEEK, day: MON });
+    expect(screen.getByText('No activities recorded.')).toBeInTheDocument();
+  });
+
+  it('shows the real activity on today even when the open pick is a different sport', async () => {
+    await planRepo(dbRef.db as Db).pickToday(
+      {
+        date: TUE,
+        sport: 'ride',
+        sessionType: 'ride-vo2',
+        durationS: 3600,
+      },
+      isPickOptionId
+    );
+    await activityRepo(dbRef.db as Db).upsert('tue-run', {
+      date: TUE,
+      typeKey: 'running',
+      durationS: 1800,
     });
-    await planRepo(requireDb()).addSlot({
-      weekStart: WEEK,
-      date: '2030-03-05',
-      sport: 'running',
-      durationS: 3600,
-      intensity: 'hard',
-    });
-    await renderPlan({ week: WEEK });
-    expect(screen.getByText('Half marathon')).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: 'Planned minutes per day this week' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('60 min')).toBeInTheDocument();
+    await renderPlan({ week: WEEK, day: TUE });
+    expect(screen.getByText('Open pick: ride · 60 min')).toBeInTheDocument();
+    expect(screen.getByText('run')).toBeInTheDocument();
+    expect(screen.getAllByText('30 min').length).toBeGreaterThan(0);
   });
 
-  it('shows pending suggestions read-only, with no Apply or Keep buttons', async () => {
-    const repo = planRepo(requireDb());
-    const slot = await repo.addSlot({ weekStart: WEEK, date: '2030-03-09', sport: 'running' });
-    await repo.propose({
-      slotId: slot.id,
-      proposedChange: { intensity: 'easy' },
-      reason: 'Rain on the long run',
-      metricsUsed: [],
-    });
-    await renderPlan({ week: WEEK });
-    expect(screen.getByText('Rain on the long run')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+  it('says nothing yet for a future day', async () => {
+    await renderPlan({ week: WEEK, day: '2030-03-09' });
+    expect(screen.getByText('Nothing yet.')).toBeInTheDocument();
   });
 
-  it('shows the add form for a day in a week reached by the arrows', async () => {
-    // The arrows link to ?week=X with no day. The selected day must move into that week.
-    await renderPlan({ week: '2030-03-11' });
-    expect(screen.getByRole('form', { name: 'Add session' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Mon/ })).toHaveAttribute('aria-current', 'date');
-  });
-
-  it('falls back to the Monday when today is not in the requested week', async () => {
-    await renderPlan({ week: '2030-03-11', day: '2030-03-05' });
-    const monday = screen.getByRole('link', { name: /^Mon/ });
-    expect(monday).toHaveAttribute('aria-current', 'date');
-    expect(monday).toHaveAttribute('href', expect.stringContaining('day=2030-03-11'));
-  });
-
-  it('falls back to the current week for an invalid week parameter', async () => {
-    await renderPlan({ week: 'not-a-date' });
-    expect(screen.getByRole('heading', { name: 'Plan' })).toBeInTheDocument();
-  });
-
-  it('leaves no mock or sample text on the screen', async () => {
-    await renderPlan({ week: WEEK });
-    expect(screen.queryByText(/Sample data/i)).toBeNull();
-    expect(screen.queryByText('HALF MARATHON 12 OCT')).toBeNull();
-    expect(screen.queryByText('WEATHER RISK')).toBeNull();
+  it('falls back to today, then Monday, when the requested day is outside the week', async () => {
+    await renderPlan({ week: WEEK, day: '2030-04-01' });
+    expect(screen.getByRole('heading', { name: '2030-03-05' })).toBeInTheDocument();
   });
 });

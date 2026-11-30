@@ -1,122 +1,155 @@
+/** @jest-environment node */
 import { createTestDb } from '@/db/testing';
+import { activityRepo } from '@/db/repos/activity';
 import { planRepo } from '@/db/repos/plan';
 import { settingsRepo } from '@/db/repos/settings';
 import { youProfileRepo } from '@/db/repos/you-profile';
-import { easyShare, getPlanState, type PlanSession } from '../state';
+import { easyShare, getPlanState, type PlanActivity } from '../state';
+import { isPickOptionId } from '@/plan/pick-id';
 
-// Synthetic data only. Dates are in 2030.
+jest.mock('server-only', () => ({}));
+
+// Synthetic data only. Week of 4 March 2030; "today" is Tue 5 March at noon local time.
 const WEEK = '2030-03-04';
 const TUE = '2030-03-05';
 const SAT = '2030-03-09';
+const NOON = new Date(2030, 2, 5, 12, 0);
 
-function session(minutes: number | null, intensity: PlanSession['intensity']): PlanSession {
-  return {
-    id: 'x',
-    date: TUE,
-    sport: 'running',
-    sessionType: null,
-    minutes,
-    intensity,
-    status: 'planned',
-    done: false,
-    forecast: null,
-  };
-}
+const act = (
+  minutes: number | null,
+  intensity: PlanActivity['intensity']
+): Pick<PlanActivity, 'minutes' | 'intensity'> => ({ minutes, intensity });
 
 describe('easyShare (80/20)', () => {
-  it('is a product call: moderate counts as easy (documented in the UI)', () => {
-    // 100 easy-or-moderate of 120 minutes = 83%.
-    expect(easyShare([session(80, 'easy'), session(20, 'moderate'), session(20, 'hard')])).toBe(83);
+  it('counts moderate as easy and hard as hard, by minutes', () => {
+    expect(easyShare([act(80, 'easy'), act(20, 'moderate'), act(20, 'hard')])).toBe(83);
   });
 
-  it('ignores null durations and unset intensities', () => {
-    expect(easyShare([session(null, 'hard'), session(60, null), session(60, 'easy')])).toBe(100);
+  it('leaves out activities with no minutes or no intensity', () => {
+    expect(easyShare([act(null, 'hard'), act(60, null), act(60, 'easy')])).toBe(100);
   });
 
-  it('returns null when no minutes carry an intensity', () => {
+  it('returns null when nothing can be measured', () => {
     expect(easyShare([])).toBeNull();
-    expect(easyShare([session(0, 'hard')])).toBeNull();
+    expect(easyShare([act(0, 'hard')])).toBeNull();
   });
 });
 
+async function state(db: Parameters<typeof getPlanState>[0], selectedDay = TUE) {
+  return getPlanState(db, { weekStart: WEEK, selectedDay, now: NOON });
+}
+
 describe('getPlanState', () => {
-  it('builds the week from stored slots, minutes, goal and pending suggestions', async () => {
+  it('builds the week from real activities, minutes, goal and pending suggestions', async () => {
     const db = await createTestDb();
-    const repo = planRepo(db);
-    await repo.upsertWeek(WEEK, { status: 'active' });
-    const run = await repo.addSlot({
-      weekStart: WEEK,
+    const activities = activityRepo(db);
+    await activities.upsert('easy-run', {
       date: TUE,
-      sport: 'running',
+      typeKey: 'running',
       durationS: 2700,
-      intensity: 'easy',
+      distanceM: 7500,
+      teAerobic: 2.0,
     });
-    await repo.addSlot({
-      weekStart: WEEK,
+    await activities.upsert('hard-run', {
       date: SAT,
-      sport: 'running',
+      typeKey: 'running',
       durationS: 5400,
-      intensity: 'hard',
+      teAnaerobic: 2.5,
     });
     await youProfileRepo(db).setGoal({ event: 'Half marathon', date: '2030-10-12' });
 
-    const state = await getPlanState(db, { weekStart: WEEK, selectedDay: TUE, now: new Date() });
+    const s = await state(db);
 
-    expect(state.weekRange).toBe('4 – 10 Mar 2030');
-    expect(state.days).toHaveLength(7);
-    expect(state.dayMinutes[1]).toBe(45);
-    expect(state.dayMinutes[5]).toBe(90);
-    expect(state.totalMinutes).toBe(135);
-    expect(state.easyPercent).toBe(33);
-    expect(state.goal).toEqual({ event: 'Half marathon', date: '2030-10-12' });
-    expect(state.pendingSuggestions).toEqual([]);
-    expect(state.days[1]?.sessions[0]).toMatchObject({ id: run.id, minutes: 45, forecast: null });
+    expect(s.weekRange).toBe('4 – 10 Mar 2030');
+    expect(s.days).toHaveLength(7);
+    expect(s.dayMinutes[1]).toBe(45);
+    expect(s.dayMinutes[5]).toBe(90);
+    expect(s.totalMinutes).toBe(135);
+    expect(s.easyPercent).toBe(33);
+    expect(s.goal).toEqual({ event: 'Half marathon', date: '2030-10-12' });
+    expect(s.pendingSuggestions).toEqual([]);
+    expect(s.days[1]?.activities[0]).toMatchObject({
+      typeKey: 'running',
+      family: 'run',
+      minutes: 45,
+      distanceKm: 7.5,
+      intensity: 'easy',
+      matchedPick: false,
+    });
   });
 
   it('reads a sub-minute duration as no duration, not "0 min"', async () => {
     const db = await createTestDb();
-    await planRepo(db).addSlot({ weekStart: WEEK, date: TUE, sport: 'running', durationS: 30 });
-    const state = await getPlanState(db, { weekStart: WEEK, selectedDay: TUE, now: new Date() });
-    expect(state.days[1]?.sessions[0]?.minutes).toBeNull();
-    expect(state.totalMinutes).toBe(0);
+    await activityRepo(db).upsert('short', { date: TUE, typeKey: 'walking', durationS: 30 });
+    const s = await state(db);
+    expect(s.days[1]?.activities[0]?.minutes).toBeNull();
+    expect(s.totalMinutes).toBe(0);
   });
 
-  it('shows no forecast badge until a forecast row exists', async () => {
+  it('adds no activity for a pick, and shows the real activity instead', async () => {
     const db = await createTestDb();
-    const repo = planRepo(db);
-    const slot = await repo.addSlot({ weekStart: WEEK, date: TUE, sport: 'running' });
-    expect(
-      (await getPlanState(db, { weekStart: WEEK, selectedDay: TUE, now: new Date() })).days[1]
-        ?.sessions[0]?.forecast
-    ).toBeNull();
-    await repo.recordForecast(
-      slot.id,
-      { fetchedAt: new Date('2030-03-05T06:00:00Z'), tempC: 12, precipMm: 0, precipProbPct: 10 },
-      { noRain: true, minC: 3, maxC: 28 }
+    await planRepo(db).pickToday(
+      {
+        date: TUE,
+        sport: 'ride',
+        sessionType: 'ride-vo2',
+        durationS: 3600,
+      },
+      isPickOptionId
     );
-    const withForecast = await getPlanState(db, {
-      weekStart: WEEK,
-      selectedDay: TUE,
-      now: new Date(),
+    const s = await state(db);
+    expect(s.days[1]?.activities).toEqual([]);
+    expect(s.todayPick).toMatchObject({
+      id: 'ride-vo2',
+      family: 'ride',
+      minutes: 60,
+      status: 'planned',
     });
-    expect(withForecast.days[1]?.sessions[0]?.forecast).toEqual({ ok: true });
+  });
+
+  it('marks the activity that a matched pick was linked to', async () => {
+    const db = await createTestDb();
+    const activities = activityRepo(db);
+    await activities.upsert('run', { date: TUE, typeKey: 'running', durationS: 1800 });
+    const pick = await planRepo(db).pickToday(
+      {
+        date: TUE,
+        sport: 'run',
+        sessionType: 'run-tempo',
+      },
+      isPickOptionId
+    );
+    await planRepo(db).matchDone(TUE, (t) => (t === 'running' ? 'run' : null), isPickOptionId);
+    const s = await state(db);
+    expect(s.todayPick).toMatchObject({ id: 'run-tempo', slotId: pick.id, status: 'done' });
+    expect(s.days[1]?.activities[0]?.matchedPick).toBe(true);
+  });
+
+  it('returns no today pick when today is outside the requested week', async () => {
+    const db = await createTestDb();
+    await planRepo(db).pickToday(
+      { date: TUE, sport: 'run', sessionType: 'run-tempo' },
+      isPickOptionId
+    );
+    const other = await getPlanState(db, {
+      weekStart: '2030-03-11',
+      selectedDay: '2030-03-11',
+      now: NOON,
+    });
+    expect(other.todayPick).toBeNull();
   });
 
   it('uses the stored weather limits when set', async () => {
     const db = await createTestDb();
     await settingsRepo(db).set('weather.limits', { noRain: true, minC: 15, maxC: 28 });
-    const state = await getPlanState(db, { weekStart: WEEK, selectedDay: TUE, now: new Date() });
-    expect(state.weatherLimits).toEqual({ noRain: true, minC: 15, maxC: 28 });
+    expect((await state(db)).weatherLimits).toEqual({ noRain: true, minC: 15, maxC: 28 });
   });
 
-  it('reports no goal and an empty week', async () => {
-    const state = await getPlanState(await createTestDb(), {
-      weekStart: WEEK,
-      selectedDay: WEEK,
-      now: new Date(),
-    });
-    expect(state.goal).toBeNull();
-    expect(state.totalMinutes).toBe(0);
-    expect(state.easyPercent).toBeNull();
+  it('reports no goal, no pick and an empty week', async () => {
+    const s = await state(await createTestDb(), WEEK);
+    expect(s.goal).toBeNull();
+    expect(s.todayPick).toBeNull();
+    expect(s.totalMinutes).toBe(0);
+    expect(s.easyPercent).toBeNull();
   });
 });

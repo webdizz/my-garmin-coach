@@ -6,7 +6,8 @@ export const metadata = { title: 'Plan · Baseline' };
 
 /**
  * Plan screen. The shell prerenders; the week and day come from the URL inside the Suspense child.
- * Data is real (GC-16). The header is rendered by PlanBody because it depends on the stored goal.
+ * Read-only (GC-41): today's options with Pick/Undo, and the week of real activities. The header is
+ * rendered by PlanBody because it depends on the stored goal.
  */
 export default function PlanPage({
   searchParams,

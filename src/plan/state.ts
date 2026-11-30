@@ -1,28 +1,44 @@
 import type { Db } from '@/db/client';
-import { DEFAULT_WEATHER_LIMITS, weatherOk, type WeatherLimits } from '@/db/repos/plan-rules';
+import { addDays } from '@/db/repos/day';
+import { activityRepo } from '@/db/repos/activity';
+import { DEFAULT_WEATHER_LIMITS, type WeatherLimits } from '@/db/repos/plan-rules';
 import { planRepo } from '@/db/repos/plan';
 import { youProfileRepo } from '@/db/repos/you-profile';
 import { settingsRepo } from '@/db/repos/settings';
-import type { Intensity, PlanSlotRow, PlanSuggestionRow } from '@/db/schema';
+import type { ActivityRow, Intensity, PlanSlotRow, PlanSuggestionRow } from '@/db/schema';
+import { intensityOfRow } from './library/library';
+import { sportFamily } from './library/sport';
+import { localDay } from '@/you/state';
+import { isPickOptionId } from './pick-id';
 import { weekDays, weekRangeLabel, neighbourWeeks } from './week';
 
-export interface PlanSession {
+/** One real Garmin activity, as the week strip and day list show it. */
+export interface PlanActivity {
   id: string;
-  date: string;
-  sport: string;
-  sessionType: string | null;
-  /** Minutes, rounded down. Null when the slot has no duration. */
+  typeKey: string | null;
+  family: string | null;
+  /** Whole minutes, rounded down. Null when there is no duration or it rounds to 0. */
   minutes: number | null;
+  distanceKm: number | null;
+  /** Classified from heart-rate zones and training effect. Null when neither is available. */
   intensity: Intensity | null;
-  status: PlanSlotRow['status'];
-  done: boolean;
-  /** Only set when a stored forecast exists for the slot (GC-15 provides it). */
-  forecast: { ok: boolean | null } | null;
+  /** True when a pick was matched to this activity (log only; the activity is shown either way). */
+  matchedPick: boolean;
 }
 
 interface PlanDay {
   date: string;
-  sessions: PlanSession[];
+  activities: PlanActivity[];
+}
+
+/** The pick stored for today, planned or done. Shown even when its id is no longer offered. */
+interface TodayPick {
+  /** The option id the pick was made from (stored in `sessionType`). */
+  id: string | null;
+  slotId: string;
+  status: PlanSlotRow['status'];
+  family: string;
+  minutes: number | null;
 }
 
 interface PlanSuggestionView {
@@ -37,12 +53,14 @@ export interface PlanState {
   prevWeek: string;
   nextWeek: string;
   selectedDay: string;
+  today: string;
   days: PlanDay[];
-  /** Planned minutes per day, Mon..Sun. Null-duration sessions count as 0 here. */
+  /** Recorded minutes per day, Mon..Sun. Activities with no duration count as 0 here. */
   dayMinutes: number[];
   totalMinutes: number;
   /** Share of minutes that are "easy" (easy + moderate), 0–100, or null when no minutes have an intensity. */
   easyPercent: number | null;
+  todayPick: TodayPick | null;
   goal: { event: string; date: string } | null;
   pendingSuggestions: PlanSuggestionView[];
   weatherLimits: WeatherLimits;
@@ -56,48 +74,43 @@ function toMinutes(durationS: number | null): number | null {
 }
 
 /**
- * Product call (GC-16): moderate counts as easy in the 80/20 split, so only hard is "hard".
- * Null-duration or null-intensity sessions are excluded from both sides.
+ * Product call (GC-16, kept in GC-41): moderate counts as easy in the 80/20 split, so only hard is
+ * "hard". Activities with no minutes or no intensity are left out of both sides.
  */
-export function easyShare(sessions: readonly PlanSession[]): number | null {
+export function easyShare(
+  activities: readonly Pick<PlanActivity, 'minutes' | 'intensity'>[]
+): number | null {
   let easy = 0;
   let hard = 0;
-  for (const s of sessions) {
-    if (s.minutes === null || s.intensity === null) continue;
-    if (s.intensity === 'hard') hard += s.minutes;
-    else easy += s.minutes;
+  for (const a of activities) {
+    if (a.minutes === null || a.intensity === null) continue;
+    if (a.intensity === 'hard') hard += a.minutes;
+    else easy += a.minutes;
   }
   const total = easy + hard;
   if (total === 0) return null;
   return Math.round((easy / total) * 100);
 }
 
-/** The forecast verdict for a slot, judged against the stored limits. Null when no forecast exists. */
-function forecastBadge(
-  row: { tempC: number | null; precipMm: number | null; precipProbPct: number | null } | undefined,
-  limits: WeatherLimits
-): { ok: boolean | null } | null {
-  if (!row) return null;
-  return { ok: weatherOk(row, limits) };
+function toActivity(row: ActivityRow, matchedIds: ReadonlySet<string>): PlanActivity {
+  return {
+    id: row.id,
+    typeKey: row.typeKey,
+    family: sportFamily(row.typeKey),
+    minutes: toMinutes(row.durationS),
+    distanceKm: row.distanceM === null ? null : Math.round(row.distanceM / 100) / 10,
+    intensity: intensityOfRow(row),
+    matchedPick: matchedIds.has(row.id),
+  };
 }
 
-function toSession(
-  slot: PlanSlotRow,
-  forecast:
-    { tempC: number | null; precipMm: number | null; precipProbPct: number | null } | undefined,
-  limits: WeatherLimits
-): PlanSession {
+function toTodayPick(slot: PlanSlotRow): TodayPick {
   return {
-    id: slot.id,
-    date: slot.date,
-    sport: slot.sport,
-    sessionType: slot.sessionType,
-    // 0 minutes means "no duration", same as null: it must not show as "0 min".
-    minutes: toMinutes(slot.durationS),
-    intensity: slot.intensity,
+    id: slot.sessionType,
+    slotId: slot.id,
     status: slot.status,
-    done: slot.status === 'done',
-    forecast: forecastBadge(forecast, limits),
+    family: slot.sport,
+    minutes: toMinutes(slot.durationS),
   };
 }
 
@@ -110,26 +123,29 @@ export interface PlanStateInput {
 /** Builds the Plan screen state for one week. Reads only; no writes. */
 export async function getPlanState(db: Db, input: PlanStateInput): Promise<PlanState> {
   const repo = planRepo(db);
-  const [slots, pending, goal, limits] = await Promise.all([
+  const today = localDay(input.now);
+  const weekEnd = addDays(input.weekStart, 6);
+  const [activities, slots, pending, goal, limits, pick] = await Promise.all([
+    activityRepo(db).range(input.weekStart, weekEnd),
     repo.slotsForWeek(input.weekStart),
     repo.pending(input.weekStart),
     youProfileRepo(db).activeGoal(),
     settingsRepo(db).get('weather.limits'),
+    repo.pickFor(today, isPickOptionId),
   ]);
   const resolvedLimits = limits ?? DEFAULT_WEATHER_LIMITS;
-
-  const forecastRows = await repo.forecastsForSlots(slots.map((slot) => slot.id));
-  const forecasts = new Map(forecastRows.map((row) => [row.slotId, row]));
+  const matchedIds = new Set(
+    slots.flatMap((s) => (s.status === 'done' && s.activityId ? [s.activityId] : []))
+  );
 
   const days = weekDays(input.weekStart).map((date) => ({
     date,
-    sessions: slots
-      .filter((slot) => slot.date === date)
-      .map((slot) => toSession(slot, forecasts.get(slot.id), resolvedLimits)),
+    activities: activities.filter((a) => a.date === date).map((a) => toActivity(a, matchedIds)),
   }));
-  const sessions = days.flatMap((d) => d.sessions);
-  const dayMinutes = days.map((d) => d.sessions.reduce((sum, s) => sum + (s.minutes ?? 0), 0));
+  const all = days.flatMap((d) => d.activities);
+  const dayMinutes = days.map((d) => d.activities.reduce((sum, a) => sum + (a.minutes ?? 0), 0));
   const { prev, next } = neighbourWeeks(input.weekStart);
+  const todayInWeek = today >= input.weekStart && today <= weekEnd;
 
   return {
     weekStart: input.weekStart,
@@ -137,10 +153,12 @@ export async function getPlanState(db: Db, input: PlanStateInput): Promise<PlanS
     prevWeek: prev,
     nextWeek: next,
     selectedDay: input.selectedDay,
+    today,
     days,
     dayMinutes,
     totalMinutes: dayMinutes.reduce((sum, m) => sum + m, 0),
-    easyPercent: easyShare(sessions),
+    easyPercent: easyShare(all),
+    todayPick: todayInWeek && pick ? toTodayPick(pick) : null,
     goal: goal ? { event: goal.event, date: goal.date } : null,
     pendingSuggestions: pending.map(toSuggestionView),
     weatherLimits: resolvedLimits,

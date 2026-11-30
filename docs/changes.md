@@ -3,6 +3,30 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-41: Plan screen is read-only; pick today's option (Phase C)
+
+**Added:**
+
+- `planRepo.pickToday()` replaces the day's open (`planned`) pick, with its forecast and suggestions. A `done` pick is refused (409). `unpickToday()` removes an open pick. `pickFor()` reads the day's pick.
+- `planRepo.matchDone(date, familyOf, isPickId)` links each open pick to the first same-family activity that day (by slot id) and marks it `done`. It only writes `plan_slot`.
+- `src/plan/pick-id.ts` `isPickOptionId()`: a pick's `sessionType` is an option id (`rest`, an explore key, or a template key `family|intensity|bucket|teLabel`). `pickToday`, `unpickToday`, `pickFor` and `matchDone` only touch rows that pass this check.
+- `src/plan/match.ts` `matchPicks()`, called from the sync run after projection. A failure is recorded as `[match]` and does not fail the pull.
+- `/api/plan` accepts `pick` (id checked against today's options on the server) and `unpick` (date taken on the server).
+- Plan screen: Today card (limit, note, options with NEW tag, collapsed "Numbers used", Pick/Undo), read-only week strip of real activities, week load from activities.
+
+**Removed:**
+
+- Session add/edit/delete UI (`SessionSheet`, `DeleteSession`), `updateSlot`, `deleteSlot`, `PlanSession`, the forecast badge and the intensity form helpers.
+
+**Gotchas:**
+
+- A pick is a log only: nothing is shown as "missed", and activities are never created, hidden or edited.
+- A pick can outlive its option when the ceiling moves after a sync; the card still shows it with Undo.
+- Legacy manual slots (free-text `sessionType`, created before this change) are never deleted by a pick or unpick and never matched to an activity. The Plan screen does not show them, so they stay in the database only.
+- `pickFor` ignores `skipped` and `moved` rows. A skipped slot on the date does not hide the new pick.
+- A late pick (made after the activity synced) is matched on the next sync that stores today's activities. `pickToday` does not match immediately. Sync re-pulls the last 3 days each run, so this is at most one sync later.
+- Week-load minutes and the easy share now come from activities. Moderate counts as easy.
+
 ## GC-39: Plan rules, intensity ceiling and today's options (Phase B)
 
 **Added:**

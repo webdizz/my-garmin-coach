@@ -1,5 +1,9 @@
 /** @jest-environment node */
+import { eq } from 'drizzle-orm';
 import { createTestDb } from '../../db/testing';
+import { activityRepo } from '../../db/repos/activity';
+import { planRepo } from '../../db/repos/plan';
+import { planSlot } from '../../db/schema';
 import { rawJsonRepo } from '../../db/repos/raw-json';
 import { syncRunRepo } from '../../db/repos/sync-run';
 import { GarminApiError, GarminKeyInvalidError, type GarminClient } from '../../garmin/client';
@@ -8,6 +12,7 @@ import { createScheduler } from '../scheduler';
 import { createSyncService } from '../run';
 import { nextSlot, previousSlot } from '../slots';
 import { getSyncStatus } from '../status';
+import { isPickOptionId } from '@/plan/pick-id';
 
 // Synthetic data only.
 const NOW = new Date(Date.UTC(2030, 0, 10, 12, 0));
@@ -260,6 +265,47 @@ describe('sync service', () => {
       "select count(*) c from raw_json where kind = 'resting_hr'"
     );
     expect(Number(raw.rows[0].c)).toBeGreaterThan(0);
+  });
+
+  it('links an open plan pick to a same-family activity after projection', async () => {
+    const db = await createTestDb();
+    // A stored day (resting HR is pulled for every day in the window) with a pick and a run that day.
+    await planRepo(db).pickToday(
+      { date: '2030-01-10', sport: 'run', sessionType: 'run-tempo' },
+      isPickOptionId
+    );
+    await activityRepo(db).upsert('synthetic-run', {
+      date: '2030-01-10',
+      typeKey: 'running',
+      durationS: 1800,
+    });
+    const out = await createSyncService({
+      db,
+      client: fakeClient(),
+      now: () => NOW,
+      retry: fast,
+    }).run('manual');
+    expect(out?.status).toBe('success');
+    const [slot] = await db.select().from(planSlot).where(eq(planSlot.date, '2030-01-10'));
+    expect(slot).toMatchObject({ status: 'done', sessionType: 'run-tempo' });
+    expect(slot.activityId).not.toBeNull();
+  });
+
+  it('turns a match failure into a [match] run error and keeps the pull and projection', async () => {
+    const db = await createTestDb();
+    const client = fakeClient({
+      restingHeartRate: async (d) => ({ calendarDate: String(d), restingHeartRate: 52 }) as never,
+    });
+    // Make the match step fail: drop the table it reads. The pull and projection still run first.
+    await db.$client.execute('drop table plan_slot');
+    const out = await createSyncService({ db, client, now: () => NOW, retry: fast }).run('manual');
+    expect(out?.status).toBe('error');
+    expect(out?.error).toContain('[match]');
+    expect(out?.error).not.toContain('[project]');
+    const typed = await db.$client.execute(
+      'select count(*) c from daily_metric where restingHr = 52'
+    );
+    expect(Number(typed.rows[0].c)).toBeGreaterThan(0);
   });
 
   it('chunks long backfills into windows of at most 90 days', async () => {
