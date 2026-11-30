@@ -44,7 +44,8 @@ async function pick(id: unknown): Promise<Response> {
       date: state.asOf,
       sport: option.family,
       sessionType: option.id,
-      durationS: option.durationS,
+      // Library medians of an even count are averages (e.g. 1800.5 s). Slots store whole seconds.
+      durationS: option.durationS === null ? null : Math.round(option.durationS),
       intensity: option.intensity === 'rest' ? null : option.intensity,
     },
     isPickOptionId
