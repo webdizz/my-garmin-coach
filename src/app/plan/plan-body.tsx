@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { BarChart } from '@/components/mock-charts';
 import { Card, ScreenHeader, Section, Tag } from '@/components/mock-ui';
 import { getDb } from '@/db';
 import { parseDay, mondayOf } from '@/db/repos/day';
@@ -118,56 +117,129 @@ function TodayCard({
   );
 }
 
-function WeekStrip({ state, weekDay }: { state: PlanState; weekDay: string }) {
-  const weekHref = (week: string, day?: string) => `/plan?week=${week}${day ? `&day=${day}` : ''}`;
+/** Bar area height in px. Bars scale to the busiest day within this. */
+const BAR_AREA_PX = 56;
+/** Smallest visible bar in px, so a short day still shows as a bar. */
+const BAR_MIN_PX = 6;
+
+/**
+ * Easy at the bottom, hard at the top. The easy share sets where the accent stops: an all-easy day
+ * is solid easy, an all-hard day fades from easy to hard over the full height. No intensity: neutral.
+ */
+function barGradient(easyPercent: number | null): string {
+  if (easyPercent === null) return 'var(--color-line)';
+  return `linear-gradient(to top, var(--color-accent) ${easyPercent}%, var(--color-hard) 100%)`;
+}
+
+function DayCell({
+  day,
+  label,
+  minutes,
+  easyPercent,
+  peak,
+  active,
+  href,
+}: {
+  day: PlanState['days'][number];
+  label: string;
+  minutes: number;
+  easyPercent: number | null;
+  peak: number;
+  active: boolean;
+  href: string;
+}) {
+  const count = day.activities.length;
   return (
-    <nav aria-label="Week" className="flex flex-col gap-2">
-      <div className="flex items-center justify-between text-[13px]">
-        <Link
-          href={weekHref(state.prevWeek)}
-          aria-label="Previous week"
-          className="rounded-md border border-[var(--color-line)] px-2 py-1 text-[var(--color-muted)]"
-        >
-          ←
-        </Link>
-        <span className="font-mono text-[12px] text-[var(--color-muted)]">{state.weekRange}</span>
-        <Link
-          href={weekHref(state.nextWeek)}
-          aria-label="Next week"
-          className="rounded-md border border-[var(--color-line)] px-2 py-1 text-[var(--color-muted)]"
-        >
-          →
-        </Link>
-      </div>
-      <div className="grid grid-cols-7 gap-1">
-        {state.days.map((day, i) => {
-          const active = day.date === weekDay;
-          const count = day.activities.length;
-          return (
+    <Link
+      href={href}
+      aria-current={active ? 'date' : undefined}
+      className={`flex flex-col items-center gap-1 rounded-lg border px-0.5 pb-2 pt-1 text-[11px] ${
+        active
+          ? 'border-[var(--border-accent)] text-[var(--color-accent)]'
+          : 'border-[var(--color-line)] text-[var(--color-muted)]'
+      }`}
+    >
+      <span className="flex w-full items-end justify-center" aria-hidden="true">
+        <i
+          className="w-3/5 rounded-[4px] opacity-90"
+          style={{
+            height: minutes ? `${Math.max(BAR_MIN_PX, (minutes / peak) * BAR_AREA_PX)}px` : '2px',
+            background: barGradient(easyPercent),
+          }}
+        />
+      </span>
+      {label}
+      <b className="text-[15px] text-[var(--color-text)]">{Number(day.date.slice(8))}</b>
+      <span className="sr-only">
+        {count === 0 ? 'no activities' : `${count} activities, ${minutes} min recorded`}
+        {easyPercent === null ? '' : `, ${100 - easyPercent}% hard`}
+      </span>
+    </Link>
+  );
+}
+
+/** Week navigator, per-day load bars and day picker in one control: each bar is a day link. */
+function WeekOverview({ state, weekDay }: { state: PlanState; weekDay: string }) {
+  const weekHref = (week: string, day?: string) => `/plan?week=${week}${day ? `&day=${day}` : ''}`;
+  const peak = Math.max(1, ...state.dayMinutes);
+  const split =
+    state.easyPercent === null
+      ? 'No intensity recorded yet.'
+      : `Easy ${state.easyPercent}% · hard ${100 - state.easyPercent}%.`;
+  return (
+    <Section title="Week">
+      <Card>
+        <nav aria-label="Week" className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-[13px]">
             <Link
-              key={day.date}
-              href={weekHref(state.weekStart, day.date)}
-              aria-current={active ? 'date' : undefined}
-              className={`flex flex-col items-center gap-1 rounded-lg border py-2 text-[11px] ${
-                active
-                  ? 'border-[var(--border-accent)] text-[var(--color-accent)]'
-                  : 'border-[var(--color-line)] text-[var(--color-muted)]'
-              }`}
+              href={weekHref(state.prevWeek)}
+              aria-label="Previous week"
+              className="rounded-md border border-[var(--color-line)] px-2 py-1 text-[var(--color-muted)]"
             >
-              {DAY_LABEL[i]}
-              <b className="text-[15px] text-[var(--color-text)]">{Number(day.date.slice(8))}</b>
-              <i
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${count ? 'bg-[var(--color-accent)]' : 'bg-transparent'}`}
-              />
-              <span className="sr-only">
-                {count === 0 ? 'no activities' : `${count} activities`}
-              </span>
+              ←
             </Link>
-          );
-        })}
-      </div>
-    </nav>
+            <span className="font-mono text-[12px] text-[var(--color-muted)]">
+              {state.weekRange}
+            </span>
+            <Link
+              href={weekHref(state.nextWeek)}
+              aria-label="Next week"
+              className="rounded-md border border-[var(--color-line)] px-2 py-1 text-[var(--color-muted)]"
+            >
+              →
+            </Link>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {state.days.map((day, i) => (
+              <DayCell
+                key={day.date}
+                day={day}
+                label={DAY_LABEL.at(i) ?? ''}
+                minutes={state.dayMinutes.at(i) ?? 0}
+                easyPercent={state.dayEasyPercent.at(i) ?? null}
+                peak={peak}
+                active={day.date === weekDay}
+                href={weekHref(state.weekStart, day.date)}
+              />
+            ))}
+          </div>
+        </nav>
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="text-[var(--color-muted)]">Done</span>
+          <span className="font-mono">{state.totalMinutes} min</span>
+        </div>
+        <p className="text-[12px] text-[var(--color-muted)]">
+          {split}
+          {state.goal ? ` Target 80/20 for ${state.goal.event}.` : ''}
+        </p>
+        {state.easyPercent !== null && (
+          // Visible text, not a hover tooltip: the app runs as a PWA on iPhone, where hover does not exist.
+          <p className="text-[11px] text-[var(--color-muted)]">
+            Moderate counts as easy. Only hard activities count toward the hard share.
+          </p>
+        )}
+      </Card>
+    </Section>
   );
 }
 
@@ -229,38 +301,6 @@ function PendingSuggestions({ state }: { state: PlanState }) {
   );
 }
 
-function WeekLoad({ state }: { state: PlanState }) {
-  const split =
-    state.easyPercent === null
-      ? 'No intensity recorded yet.'
-      : `Easy ${state.easyPercent}% · hard ${100 - state.easyPercent}%.`;
-  return (
-    <Section title="Week load">
-      <Card>
-        <div className="flex items-center justify-between text-[12px]">
-          <span className="text-[var(--color-muted)]">Done</span>
-          <span className="font-mono">{state.totalMinutes} min</span>
-        </div>
-        <BarChart
-          values={state.dayMinutes}
-          labels={[...DAY_LABEL]}
-          label="Recorded minutes per day this week"
-        />
-        <p className="text-[12px] text-[var(--color-muted)]">
-          {split}
-          {state.goal ? ` Target 80/20 for ${state.goal.event}.` : ''}
-        </p>
-        {state.easyPercent !== null && (
-          // Visible text, not a hover tooltip: the app runs as a PWA on iPhone, where hover does not exist.
-          <p className="text-[11px] text-[var(--color-muted)]">
-            Moderate counts as easy. Only hard activities count toward the hard share.
-          </p>
-        )}
-      </Card>
-    </Section>
-  );
-}
-
 /** The requested day if it is in the week; else today if today is in the week; else the Monday. */
 function dayInWeek(day: string, weekStart: string, today: string): string {
   const days = weekDays(weekStart);
@@ -292,11 +332,10 @@ export async function PlanBody({
   return (
     <>
       <ScreenHeader kicker="Training week" title="Plan" tag={<Tag tone="neutral">{goalTag}</Tag>} />
-      <TodayCard today={options} todayPick={state.todayPick} />
-      <WeekStrip state={state} weekDay={selectedDay} />
+      <WeekOverview state={state} weekDay={selectedDay} />
       <SelectedDay state={state} />
       <PendingSuggestions state={state} />
-      <WeekLoad state={state} />
+      <TodayCard today={options} todayPick={state.todayPick} />
     </>
   );
 }

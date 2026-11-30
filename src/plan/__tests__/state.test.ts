@@ -12,6 +12,7 @@ jest.mock('server-only', () => ({}));
 // Synthetic data only. Week of 4 March 2030; "today" is Tue 5 March at noon local time.
 const WEEK = '2030-03-04';
 const TUE = '2030-03-05';
+const THU = '2030-03-07';
 const SAT = '2030-03-09';
 const NOON = new Date(2030, 2, 5, 12, 0);
 
@@ -145,11 +146,49 @@ describe('getPlanState', () => {
     expect((await state(db)).weatherLimits).toEqual({ noRain: true, minC: 15, maxC: 28 });
   });
 
+  it('gives each day its easy share: null with no intensity, 100 all easy, 0 all hard, mixed between', async () => {
+    const db = await createTestDb();
+    const activities = activityRepo(db);
+    // TUE: all easy. SAT: all hard. THU: 45 min easy and 30 min hard, so 60% easy (40% hard).
+    await activities.upsert('tue-easy', {
+      date: TUE,
+      typeKey: 'running',
+      durationS: 2700,
+      teAerobic: 2.0,
+    });
+    await activities.upsert('sat-hard', {
+      date: SAT,
+      typeKey: 'running',
+      durationS: 5400,
+      teAnaerobic: 2.5,
+    });
+    await activities.upsert('thu-easy', {
+      date: THU,
+      typeKey: 'running',
+      durationS: 2700,
+      teAerobic: 2.0,
+    });
+    await activities.upsert('thu-hard', {
+      date: THU,
+      typeKey: 'running',
+      durationS: 1800,
+      teAnaerobic: 2.5,
+    });
+
+    const s = await state(db);
+
+    expect(s.dayEasyPercent[0]).toBeNull(); // Mon: no activities
+    expect(s.dayEasyPercent[1]).toBe(100); // Tue: all-easy day
+    expect(s.dayEasyPercent[3]).toBe(60); // Thu: mixed day, hard share 40
+    expect(s.dayEasyPercent[5]).toBe(0); // Sat: all-hard day, hard share 100
+  });
+
   it('reports no goal, no pick and an empty week', async () => {
     const s = await state(await createTestDb(), WEEK);
     expect(s.goal).toBeNull();
     expect(s.todayPick).toBeNull();
     expect(s.totalMinutes).toBe(0);
     expect(s.easyPercent).toBeNull();
+    expect(s.dayEasyPercent.every((p) => p === null)).toBe(true);
   });
 });

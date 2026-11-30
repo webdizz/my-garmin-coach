@@ -57,6 +57,8 @@ export interface PlanState {
   days: PlanDay[];
   /** Recorded minutes per day, Mon..Sun. Activities with no duration count as 0 here. */
   dayMinutes: number[];
+  /** Easy share per day, Mon..Sun, 0–100 (same rounding as easyPercent), or null when no minutes of that day have an intensity. Hard share is 100 minus this. */
+  dayEasyPercent: (number | null)[];
   totalMinutes: number;
   /** Share of minutes that are "easy" (easy + moderate), 0–100, or null when no minutes have an intensity. */
   easyPercent: number | null;
@@ -144,6 +146,7 @@ export async function getPlanState(db: Db, input: PlanStateInput): Promise<PlanS
   }));
   const all = days.flatMap((d) => d.activities);
   const dayMinutes = days.map((d) => d.activities.reduce((sum, a) => sum + (a.minutes ?? 0), 0));
+  const dayEasyPercent = days.map((d) => easyShare(d.activities));
   const { prev, next } = neighbourWeeks(input.weekStart);
   const todayInWeek = today >= input.weekStart && today <= weekEnd;
 
@@ -156,6 +159,7 @@ export async function getPlanState(db: Db, input: PlanStateInput): Promise<PlanS
     today,
     days,
     dayMinutes,
+    dayEasyPercent,
     totalMinutes: dayMinutes.reduce((sum, m) => sum + m, 0),
     easyPercent: easyShare(all),
     todayPick: todayInWeek && pick ? toTodayPick(pick) : null,

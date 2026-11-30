@@ -21,8 +21,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col pb-24">
+      <body className="min-h-full flex flex-col">
         {children}
+        {/* Spacer so the last card scrolls clear of the fixed TabNav. */}
+        <div aria-hidden="true" className="h-[calc(7rem+env(safe-area-inset-bottom))] shrink-0" />
         <TabNav />
       </body>
     </html>
