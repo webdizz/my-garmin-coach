@@ -37,10 +37,10 @@ describe('LockControls', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it('locks automatically after 5 minutes of inactivity', async () => {
+  it('locks automatically after 60 minutes of inactivity', async () => {
     render(<LockControls />);
     await act(async () => {
-      jest.advanceTimersByTime(5 * 60 * 1000);
+      jest.advanceTimersByTime(60 * 60 * 1000);
     });
     expect(signOut).toHaveBeenCalledTimes(1);
   });

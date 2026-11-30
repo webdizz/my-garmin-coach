@@ -63,8 +63,8 @@ describe('auth config', () => {
     }
   });
 
-  it('locks sessions after 5 idle minutes', () => {
-    expect(IDLE_LOCK_SECONDS).toBe(300);
+  it('locks sessions after 60 idle minutes', () => {
+    expect(IDLE_LOCK_SECONDS).toBe(3600);
   });
 
   it('refuses passkey registration without an enrollment link or session', async () => {

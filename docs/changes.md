@@ -286,7 +286,7 @@ open the entry for the area you are touching.
 - Not added in GC-28: `garmin_profile`, schedule settings and `garmin_key_status`. The key expiry came in GC-10, stored as a setting rather than a table.
 - Pull times on the screen come from GC-9 (UTC 09:30, 18:00, 23:30), shown in local time. The mockup's 06:30/12:00/21:00 are not used.
 - Client code must not import `src/db`. Feeling options are kept in `src/you/format.ts` and must match `FEELINGS` in `src/db/schema.ts`.
-- Auto-lock stays 5 minutes, shown as text on the screen. Changing it means editing `AUTO_LOCK_MINUTES`.
+- Auto-lock is 60 minutes (raised from 5 so the session does not relogin so fast), shown as text on the screen. Changing it means editing `AUTO_LOCK_MINUTES`.
 
 ## GC-7: Login gate
 

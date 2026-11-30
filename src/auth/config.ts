@@ -8,7 +8,7 @@ import * as schema from '../db/schema';
 import { consumeEnrollmentToken, enrollIdentifier, findOwner } from './enroll';
 
 /** Idle time after which a session is locked. Activity slides the expiry forward. */
-export const IDLE_LOCK_SECONDS = 5 * 60;
+export const IDLE_LOCK_SECONDS = 60 * 60;
 /** How often an active session is written back to the database (seconds). */
 const SESSION_REFRESH_SECONDS = 30;
 /**

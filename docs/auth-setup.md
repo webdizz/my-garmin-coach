@@ -24,7 +24,7 @@ Garmin API key and app login are separate. `GARMIN_CONNECT_API_KEY` is only used
 5. **Open the link** on the browser or phone you'll use, then approve Face ID, Touch ID or the device key. This registers the passkey.
 
 6. **Log in** at `/login` with that passkey.
-   - The session lasts 5 minutes of inactivity and slides forward while you're active.
+   - The session lasts 60 minutes of inactivity and slides forward while you're active.
    - "Lock now" ends the session immediately.
 
 ## Notes

@@ -4,7 +4,7 @@ import { decideAccess, isPublicPath } from '@/auth/gate';
 
 /**
  * Gate in front of every route. Validates the session against the database (Node runtime)
- * and forwards the refreshed cookie so activity slides the 5 minute idle lock forward.
+ * and forwards the refreshed cookie so activity slides the 60 minute idle lock forward.
  * Route handlers re-check the session themselves; this is not the only line of defence.
  */
 export async function proxy(request: NextRequest) {
