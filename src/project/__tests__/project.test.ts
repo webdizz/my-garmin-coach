@@ -14,6 +14,20 @@ async function seed(db: Awaited<ReturnType<typeof createTestDb>>, kind: string, 
 }
 
 describe('projectDays', () => {
+  it('backfills teLabel on a pre-existing activity row from raw_json', async () => {
+    const db = await createTestDb();
+    // A row written before migration 0006: no teLabel.
+    await activityRepo(db).upsert('9', { date: DAY, durationS: 1800 });
+    expect((await activityRepo(db).range(DAY, DAY))[0].teLabel).toBeNull();
+
+    await seed(db, 'activities', [
+      { activityId: 9, startTimeLocal: `${DAY} 07:00:00`, trainingEffectLabel: 'AEROBIC_BASE' },
+    ]);
+    await projectDays(db, [DAY]);
+
+    expect((await activityRepo(db).range(DAY, DAY))[0].teLabel).toBe('AEROBIC_BASE');
+  });
+
   it('writes typed rows from raw payloads for the given days', async () => {
     const db = await createTestDb();
     await seed(db, 'sleep', { sleepTimeSeconds: 25200, sleepScores: { overall: { value: 80 } } });

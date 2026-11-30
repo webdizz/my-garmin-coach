@@ -121,6 +121,7 @@ export interface ActivityPatch {
   maxHr: number | null;
   teAerobic: number | null;
   teAnaerobic: number | null;
+  teLabel: string | null;
   trainingLoad: number | null;
   hrZone1S: number | null;
   hrZone2S: number | null;
@@ -153,6 +154,7 @@ export function parseActivity(
       maxHr: num(a.maxHR),
       teAerobic: num(a.aerobicTrainingEffect),
       teAnaerobic: num(a.anaerobicTrainingEffect),
+      teLabel: str(a.trainingEffectLabel),
       trainingLoad: num(a.activityTrainingLoad),
       hrZone1S: num(a.hrTimeInZone_1),
       hrZone2S: num(a.hrTimeInZone_2),

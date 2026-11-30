@@ -127,4 +127,17 @@ describe('activityRepo', () => {
     await expect(repo.upsert('', {})).rejects.toThrow('garminId is required');
     await expect(repo.upsert('1003', { date: '2030-02-30' })).rejects.toThrow(DayInputError);
   });
+
+  it('round-trips teLabel (migration 0006), keeps null, and overwrites on re-pull', async () => {
+    const repo = activityRepo(await createTestDb());
+    await repo.upsert('1004', { date: DAY, teLabel: 'AEROBIC_BASE' });
+    await repo.upsert('1005', { date: DAY });
+    expect((await repo.range(DAY, DAY)).map((r) => [r.garminId, r.teLabel])).toEqual([
+      ['1004', 'AEROBIC_BASE'],
+      ['1005', null],
+    ]);
+    await repo.upsert('1004', { date: DAY, teLabel: 'VO2MAX' });
+    const row = (await repo.range(DAY, DAY)).find((r) => r.garminId === '1004');
+    expect(row?.teLabel).toBe('VO2MAX');
+  });
 });

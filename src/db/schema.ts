@@ -186,6 +186,8 @@ export const activity = sqliteTable(
     maxHr: integer(),
     teAerobic: real(),
     teAnaerobic: real(),
+    /** Garmin `trainingEffectLabel`, e.g. AEROBIC_BASE. Nullable: older payloads may lack it. */
+    teLabel: text(),
     trainingLoad: real(),
     /** Garmin returns fractional seconds (e.g. 55.059), so zone times are real. */
     hrZone1S: real(),

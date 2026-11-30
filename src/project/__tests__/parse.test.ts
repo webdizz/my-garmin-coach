@@ -145,6 +145,13 @@ describe('parseFitnessAge', () => {
   });
 });
 
+describe('parseActivity teLabel', () => {
+  it('is null when the label is missing or empty', () => {
+    expect(parseActivity({ activityId: 1, trainingEffectLabel: '' })?.values.teLabel).toBeNull();
+    expect(parseActivity({ activityId: 2 })?.values.teLabel).toBeNull();
+  });
+});
+
 describe('parseActivity', () => {
   it('maps a run with zones and converts nothing (metres, seconds)', () => {
     const parsed = parseActivity({
@@ -157,6 +164,7 @@ describe('parseActivity', () => {
       maxHR: 171,
       aerobicTrainingEffect: 3.1,
       anaerobicTrainingEffect: 0.4,
+      trainingEffectLabel: 'AEROBIC_BASE',
       activityTrainingLoad: 120,
       hrTimeInZone_1: 100,
       hrTimeInZone_2: 800,
@@ -176,6 +184,7 @@ describe('parseActivity', () => {
         maxHr: 171,
         teAerobic: 3.1,
         teAnaerobic: 0.4,
+        teLabel: 'AEROBIC_BASE',
         trainingLoad: 120,
         hrZone1S: 100,
         hrZone2S: 800,

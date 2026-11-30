@@ -3,6 +3,30 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-38: Workout library (Phase A, pure module, no UI)
+
+**Added:**
+
+- `activity.teLabel` (nullable text, Garmin `trainingEffectLabel`), migration `0006_gc38_activity_te_label`
+- `src/plan/library/`: `sport.ts` (typeKey to family), `classify.ts` (intensity, duration bucket, `CLASSIFY_CONFIG`), `library.ts` (`buildLibrary`, 365-day window, groups of 2+), `name.ts` (`templateLabel`)
+- Synthetic tests on every threshold boundary; parse tests for `teLabel` present, missing, and empty; activityRepo round-trip of `teLabel` through migration 0006
+
+**Gotchas:**
+
+- Templates key on `teLabel`, so groups are thinner. Activities synced before GC-38 have `teLabel` null until reprojected. Sync only reprojects the days it pulls, so backfill with the projection script (it reads `raw_json`, so no Garmin calls are made):
+
+  ```bash
+  # last 366 days (the maximum span per run)
+  npm run project -- --days 366
+  # older history: repeat with an explicit window, at most 366 days each
+  npm run project -- --from 2028-01-01 --to 2028-12-31
+  ```
+
+  The script upserts by Garmin activity id, so it is idempotent. Rows without a `trainingEffectLabel` in their raw payload stay null. Covered by `src/project/__tests__/project.test.ts` (backfills teLabel on a pre-migration row).
+
+- Intensity uses HR zones first (Z4+Z5 at 20% is hard, Z3+ at 30% is moderate), then training effect
+- Unknown non-null `typeKey` maps to family `other`; a null `typeKey` is excluded
+
 ## GC-16: Plan week and session CRUD (no schema change)
 
 **Added:**
