@@ -3,6 +3,7 @@ import type { Intensity } from '../library/classify';
 import { durationBucket } from '../library/classify';
 import type { Template } from '../library/library';
 import { levelRank, type Ceiling } from './ceiling';
+import { isIndoor, isOutdoor } from '../library/sport';
 
 /** A session the user has not necessarily done: one "new" idea offered per day. */
 export interface ExploreEntry {
@@ -226,24 +227,31 @@ function mobilityFallback(catalog: readonly ExploreEntry[]): ExploreEntry {
 }
 
 /**
- * Picks exactly one "new" option for `today`. Deterministic: the same catalog, library, ceiling,
- * history and day always give the same entry. Never returns an entry above the ceiling.
- * Preference: entries that are new and in the ceiling; then families the user already does; then
- * the hash of `today` chooses among the rest.
+ * Picks exactly one "new" option for `today`. Deterministic: the same inputs always give the same
+ * entry. Never returns an entry above the ceiling. Preference: entries matching the weather
+ * preference (soft, used only if one fits); then new entries; then families the user already does;
+ * then the hash of `today` chooses.
  */
 export function pickExplore(
   catalog: readonly ExploreEntry[],
   library: readonly Template[],
   ceiling: Ceiling,
   recent: readonly RecentFact[],
-  today: string
+  today: string,
+  prefer: 'indoor' | 'outdoor' | null = null
 ): ExploreEntry {
   const sorted = [...catalog].sort((a, b) => a.key.localeCompare(b.key));
   const fit = sorted.filter((e) => fitsCeiling(e, ceiling));
   if (fit.length === 0) return mobilityFallback(catalog);
 
-  const fresh = fit.filter((e) => isNew(e, library, recent, today));
-  const pool = fresh.length > 0 ? fresh : fit;
+  const weatherFit =
+    prefer === null
+      ? fit
+      : fit.filter((e) => (prefer === 'indoor' ? isIndoor(e.family) : isOutdoor(e.family)));
+  const base = weatherFit.length > 0 ? weatherFit : fit;
+
+  const fresh = base.filter((e) => isNew(e, library, recent, today));
+  const pool = fresh.length > 0 ? fresh : base;
 
   const known = new Set<string>([...library.map((t) => t.family), ...recent.map((r) => r.family)]);
   const familiar = pool.filter((e) => known.has(e.family));

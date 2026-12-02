@@ -1,9 +1,13 @@
 import { requireSession } from '@/auth';
 import { getDb } from '@/db';
 import { settingsRepo } from '@/db/repos/settings';
-import { youProfileRepo, ProfileInputError, parseFeeling } from '@/db/repos/you-profile';
+import { youProfileRepo, parseFeeling } from '@/db/repos/you-profile';
 import { parseKeyExpiry } from '@/you/key-expiry';
 import { localDay } from '@/you/state';
+import { parseWeatherLocation } from '@/weather/location';
+import { saveWeatherLocation } from '@/weather/store';
+import { InputError } from '@/db/input-error';
+import { refreshWeather, WeatherFetchError } from '@/weather/refresh';
 
 /** True when Origin names another site, or is unparseable (e.g. `Origin: null`). Same rule as /api/sync. */
 function isCrossSite(origin: string | null, host: string | null): boolean {
@@ -65,11 +69,26 @@ export async function POST(request: Request) {
         else await settings.set('garmin.keyExpiresOn', expiresOn);
         return Response.json({ ok: true }, { status: 201 });
       }
+      case 'setWeatherLocation': {
+        const db = await getDb();
+        const location = parseWeatherLocation(input.location);
+        await saveWeatherLocation(db, location);
+        // The location is saved even when the refresh fails; the next scheduled fetch retries.
+        let weather: 'stored' | 'skipped' | 'failed' = 'skipped';
+        try {
+          const out = await refreshWeather(db, new Date());
+          weather = out.status;
+        } catch (err) {
+          if (!(err instanceof WeatherFetchError)) throw err;
+          weather = 'failed';
+        }
+        return Response.json({ ok: true, weather }, { status: 201 });
+      }
       default:
         return bad('unknown action');
     }
   } catch (err) {
-    if (err instanceof ProfileInputError) return bad(err.message);
+    if (err instanceof InputError) return bad(err.message);
     throw err;
   }
 }

@@ -1,6 +1,8 @@
-import { nextSlot, previousSlot } from './slots';
+import { nextSlotOf, previousSlotOf, SYNC_SLOTS, type DailySlot } from './slots';
 
 export interface SchedulerOptions {
+  /** Daily fire times, local to UTC as in `slots.ts`. Defaults to the sync slots. */
+  slots?: readonly DailySlot[];
   /** Run a scheduled pull. Rejections are reported to `onError`, never thrown. */
   run: () => Promise<unknown>;
   /** When the last successful pull finished, if ever. */
@@ -28,6 +30,7 @@ export interface Scheduler {
  */
 export function createScheduler(options: SchedulerOptions): Scheduler {
   const now = options.now ?? (() => new Date());
+  const slots = options.slots ?? SYNC_SLOTS;
   const onError = options.onError ?? (() => {});
   const setTimer =
     options.setTimer ??
@@ -59,7 +62,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
 
   const arm = () => {
     if (stopped) return;
-    const slot = nextSlot(now());
+    const slot = nextSlotOf(now(), slots);
     log(`next scheduled pull at ${slot.toISOString()}`);
     const delay = Math.max(0, slot.getTime() - now().getTime());
     timer = setTimer(() => {
@@ -84,7 +87,7 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       arm();
       try {
         const last = await options.lastSuccessAt();
-        if (!last || last.getTime() < previousSlot(now()).getTime()) {
+        if (!last || last.getTime() < previousSlotOf(now(), slots).getTime()) {
           log(`catch-up pull (last success ${last ? last.toISOString() : 'never'})`);
           // Not awaited: a catch-up pull can take minutes and must not block server startup.
           void fire();

@@ -364,3 +364,21 @@ open the entry for the area you are touching.
 - Drizzle config in `drizzle.config.ts`
 - Migrations stored in `drizzle/`
 - `/data/` gitignored (local SQLite database)
+
+## GC-15: Weather-aware today's options
+
+**Added:**
+
+- Migration `0007_panoramic_wolfpack` with `weather_day` (one row per local day: min/max °C, precip mm and %, max wind km/h, `fetchedAt`). `src/db/repos/weather-day.ts`: `upsert`, `range`, `latestFetchedAt`.
+- Setting `weather.location` (label, lat, lon). Set on the You screen, with a Weather section and a Save location form. Empty clears it, and weather is then off.
+- `src/weather/`: `client.ts` (Open-Meteo `/v1/forecast`, host allowlist, 5 s timeout, strict parse), `refresh.ts` (`refreshWeather`: no location is a no-op), `schedule.ts` (fetch times are sync slots minus 1 h: 08:30, 17:00, 22:30 UTC), `index.ts` (`startWeatherScheduler`, started from `instrumentation.ts` before and independent of the Garmin key).
+- `src/plan/recommend/weather.ts`: `WEATHER_CONFIG` (wet at 1 mm or 60%, wind at 40 km/h), `classifyDay` (dry / wet / extreme, with causes and evidence).
+- `todayOptions` takes the forecast. Wet or extreme today: indoor families first, outdoor ranked lower with "Outdoor, ranked lower." Dry today before a wet tomorrow: outdoor options first, hardest allowed. Weather is a first ranker over candidates the ceiling already filtered, so it never raises the ceiling. No forecast gives the same output as before.
+- `src/sync/slots.ts` and `scheduler.ts` take an optional slot list. Sync defaults are unchanged.
+
+**Gotchas:**
+
+- Indoor and outdoor are decided per family. `run` includes treadmill runs, so they are demoted on a wet day. Swim is neutral.
+- Explore is one fixed entry and is not re-ranked by weather; only its note changes.
+- A forecast older than 24 h counts as missing.
+- Thresholds are first guesses in `WEATHER_CONFIG`; temperature and rain on/off come from `weather.limits`.

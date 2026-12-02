@@ -6,6 +6,7 @@ import { getSyncStatus, type SyncStatus } from '../sync';
 import type { NiggleRow } from '../db/schema';
 import { settingsRepo } from '../db/repos/settings';
 import { keyExpiry, type KeyExpiry } from './key-expiry';
+import { weatherDayRepo } from '../db/repos/weather-day';
 
 /** Everything the You screen renders. Plain, serialisable data: dates are ISO strings. */
 export interface YouState {
@@ -26,6 +27,10 @@ export interface YouState {
   garminKey: 'configured' | 'missing';
   /** Expiry of the Garmin key, from the date the user entered. `unknown` until it is set. */
   keyExpiry: KeyExpiry;
+  /** Where the forecast is fetched for, or null when weather is off. Coordinates are shown only in the form. */
+  weatherLocation: { label: string; lat: number; lon: number } | null;
+  /** When the forecast was last stored (ISO), or null when it never was. */
+  weatherFetchedAt: string | null;
 }
 
 /** Local calendar day as YYYY-MM-DD, using the server's local timezone. */
@@ -34,6 +39,18 @@ export function localDay(now: Date): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/** Calendar day (YYYY-MM-DD) of `now` in the given IANA timezone. Forecast days follow the place. */
+export function localDayIn(now: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function toNiggle(row: NiggleRow): YouState['niggles'][number] {
@@ -54,13 +71,15 @@ export async function getYouState(
   const now = opts.now ?? new Date();
   const today = localDay(now);
   const repo = youProfileRepo(db);
-  const [checkin, niggles, goal, slots, sync, expiresOn] = await Promise.all([
+  const [checkin, niggles, goal, slots, sync, expiresOn, location, weatherAt] = await Promise.all([
     repo.feelingOn(today),
     repo.activeNiggles(),
     repo.activeGoal(),
     repo.activeSlots(),
     getSyncStatus(db, { running: opts.running, now }),
     settingsRepo(db).get('garmin.keyExpiresOn'),
+    settingsRepo(db).get('weather.location'),
+    weatherDayRepo(db).latestFetchedAt(),
   ]);
   return {
     today,
@@ -78,5 +97,9 @@ export async function getYouState(
     keyInvalid: sync.keyInvalid.count > 0,
     garminKey: opts.garminKey,
     keyExpiry: keyExpiry(expiresOn, today),
+    weatherLocation: location
+      ? { label: location.label, lat: location.lat, lon: location.lon }
+      : null,
+    weatherFetchedAt: weatherAt ? weatherAt.toISOString() : null,
   };
 }

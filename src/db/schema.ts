@@ -288,6 +288,18 @@ export const weatherForecast = sqliteTable('weather_forecast', {
   ok: integer({ mode: 'boolean' }),
 });
 
+/** Daily forecast for one local day (GC-15). Re-fetched by the weather schedule; one row per day. */
+export const weatherDay = sqliteTable('weather_day', {
+  /** Local calendar day, YYYY-MM-DD. */
+  date: text({ length: 10 }).primaryKey(),
+  tempMinC: real().notNull(),
+  tempMaxC: real().notNull(),
+  precipMm: real().notNull(),
+  precipProbPct: real().notNull(),
+  windMaxKph: real().notNull(),
+  fetchedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
 export type RawJsonRow = typeof rawJson.$inferSelect;
 export type SyncRunRow = typeof syncRun.$inferSelect;
 export type SettingRow = typeof settings.$inferSelect;
@@ -304,5 +316,6 @@ export type PlanWeekRow = typeof planWeek.$inferSelect;
 export type PlanSlotRow = typeof planSlot.$inferSelect;
 export type PlanSuggestionRow = typeof planSuggestion.$inferSelect;
 export type WeatherForecastRow = typeof weatherForecast.$inferSelect;
+export type WeatherDayRow = typeof weatherDay.$inferSelect;
 
 export * from './auth-schema';

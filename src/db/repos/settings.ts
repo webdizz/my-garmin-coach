@@ -11,6 +11,16 @@ export interface SettingsMap {
   'garmin.keyExpiresOn': string;
   /** Weather limits the plan judges slots against (GC-30). Unset = no judgement (`ok` null). */
   'weather.limits': WeatherLimits;
+  /** Where the daily forecast is fetched for (GC-15). Unset = weather is off. Personal data: never logged. */
+  'weather.location': WeatherLocation;
+  /** IANA timezone of the forecast place, as Open-Meteo reports it. Its days are local to this zone. */
+  'weather.timezone': string;
+}
+
+export interface WeatherLocation {
+  lat: number;
+  lon: number;
+  label: string;
 }
 
 export type SettingKey = keyof SettingsMap;

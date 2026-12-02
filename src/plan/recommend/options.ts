@@ -3,14 +3,16 @@ import type { Evidence } from '@/metrics/types';
 import type { Intensity } from '../library/classify';
 import type { Template } from '../library/library';
 import { templateLabels } from '../library/name';
+import { isIndoor, isOutdoor } from '../library/sport';
 import { levelRank, type Ceiling } from './ceiling';
 import type { ExploreEntry, RecentFact } from './explore';
+import { classifyDay, type DayVerdict, type WeatherContext } from './weather';
 
 /** Maximum number of library sessions offered per day. */
 export const LIBRARY_OPTION_LIMIT = 3;
 
-/** Opaque weather input from GC-15. Typed now so the signature is stable; not used yet. */
-type WeatherContext = Readonly<Record<string, unknown>>;
+/** Which families the weather favours: `indoor` on a wet or extreme today, `outdoor` on a dry today before a wet tomorrow. */
+type WeatherPrefer = 'indoor' | 'outdoor';
 
 export interface TrainingSlotLike {
   weekday: number;
@@ -54,6 +56,8 @@ interface RankContext {
   yesterdayFamily: string | null;
   /** Length of today's active training slot in seconds, or `null` when there is none. */
   slotS: number | null;
+  /** Set by the weather plan. `null` = no weather effect (missing forecast or dry days). */
+  weatherPrefer: WeatherPrefer | null;
 }
 
 /** One ranking step: negative means `a` comes first. Steps run in order; the first non-zero decides. */
@@ -69,6 +73,12 @@ function fitsSlot(c: Candidate, ctx: RankContext): number {
  * yesterday's family; least recently done; key as the last tie-breaker. Pluggable: add or reorder here.
  */
 export const RANKERS: readonly Ranker[] = [
+  // Weather first: the candidates are already filtered by the ceiling, so this only reorders within them.
+  (a, b, ctx) => {
+    if (ctx.weatherPrefer === null) return 0;
+    const fits = ctx.weatherPrefer === 'indoor' ? isIndoor : isOutdoor;
+    return Number(!fits(a.template.family)) - Number(!fits(b.template.family));
+  },
   (a, b, ctx) => {
     // Distance below the ceiling: smaller is closer. Ascending sort puts the closest first.
     const distA = levelRank(ctx.ceilingMax) - levelRank(a.template.intensity);
@@ -135,6 +145,62 @@ function libraryEvidence(t: Template): Evidence[] {
   ];
 }
 
+interface WeatherPlan {
+  prefer: WeatherPrefer;
+  verdict: DayVerdict;
+  /** Note for one family, or `null` when the weather says nothing about it. */
+  note: (family: string) => string | null;
+}
+
+function stayInHeadline(v: DayVerdict): string {
+  return v.kind === 'wet'
+    ? `Raining or likely rain today (${v.causes.join(', ')}), stay in.`
+    : `Extreme weather today (${v.causes.join(', ')}), stay in.`;
+}
+
+/**
+ * What the forecast changes for today. Wet or extreme today prefers indoor families. A dry today
+ * before a wet tomorrow prefers outdoor families. Returns `null` when the forecast changes nothing.
+ */
+export function weatherPlan(w: WeatherContext | undefined): WeatherPlan | null {
+  if (!w?.today) return null;
+  const today = classifyDay(w.today, w.limits);
+  if (today.kind !== 'dry') {
+    const headline = stayInHeadline(today);
+    return {
+      prefer: 'indoor',
+      verdict: today,
+      note: (family) =>
+        isIndoor(family)
+          ? `${headline} Indoor option.`
+          : isOutdoor(family)
+            ? `${headline} Outdoor, ranked lower.`
+            : null,
+    };
+  }
+  if (!w.tomorrow) return null;
+  const tomorrow = classifyDay(w.tomorrow, w.limits);
+  if (tomorrow.kind === 'dry') return null;
+  const headline = `Dry today, ${tomorrow.kind} tomorrow (${tomorrow.causes.join(', ')}): good day for outdoor work.`;
+  return {
+    prefer: 'outdoor',
+    verdict: tomorrow,
+    note: (family) => (isOutdoor(family) ? headline : null),
+  };
+}
+
+/**
+ * The weather note for the explore pick. Explore is one pick, not a ranking, so the library's
+ * "ranked lower" wording does not apply. An outdoor pick on a wet day means no indoor explore fits.
+ */
+function exploreWeatherNote(plan: WeatherPlan | null, family: string): string | null {
+  if (!plan) return null;
+  if (plan.prefer === 'indoor' && isOutdoor(family)) {
+    return `${stayInHeadline(plan.verdict)} No indoor explore session fits your ceiling.`;
+  }
+  return plan.note(family);
+}
+
 /**
  * Builds today's options: rest, up to `LIBRARY_OPTION_LIMIT` library sessions that fit the ceiling,
  * and exactly one explore session. Output never exceeds the ceiling. Pure: no clock, no database.
@@ -143,10 +209,12 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
   const { ceiling, today } = input;
   const yesterday = addDays(today, -1);
   const yesterdayFamily = input.recentActivities.find((r) => r.date === yesterday)?.family ?? null;
+  const plan = weatherPlan(input.weather);
   const ctx: RankContext = {
     ceilingMax: ceiling.max,
     yesterdayFamily,
     slotS: slotSecondsOn(today, input.trainingSlots),
+    weatherPrefer: plan?.prefer ?? null,
   };
 
   const labels = templateLabels(input.library);
@@ -160,6 +228,7 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
 
   const libraryOptions: TodayOption[] = candidates.slice(0, LIBRARY_OPTION_LIMIT).map((c) => {
     const t = c.template;
+    const note = plan?.note(t.family) ?? null;
     return {
       id: t.key,
       source: 'library',
@@ -167,12 +236,17 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
       label: labels.get(t.key) ?? t.key,
       intensity: t.intensity,
       durationS: c.durationS,
-      reason: `Done ${t.count} times in the last year, last on ${t.lastDone}. Fits the ${ceiling.max} ceiling.`,
-      evidence: [...libraryEvidence(t), ...ceiling.reasons],
+      reason: `Done ${t.count} times in the last year, last on ${t.lastDone}. Fits the ${ceiling.max} ceiling.${note ? ` ${note}` : ''}`,
+      evidence: [
+        ...libraryEvidence(t),
+        ...ceiling.reasons,
+        ...(note && plan ? plan.verdict.evidence : []),
+      ],
     };
   });
 
   const e = input.explore;
+  const exploreNote = exploreWeatherNote(plan, e.family);
   const exploreOption: TodayOption = {
     id: e.key,
     source: 'explore',
@@ -180,8 +254,8 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
     label: e.label,
     intensity: e.intensity,
     durationS: clampDuration(e.durationS, ceiling),
-    reason: e.why,
-    evidence: ceiling.reasons,
+    reason: exploreNote ? `${exploreNote} ${e.why}` : e.why,
+    evidence: [...ceiling.reasons, ...(exploreNote && plan ? plan.verdict.evidence : [])],
   };
 
   const restOption: TodayOption = {

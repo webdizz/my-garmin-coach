@@ -39,7 +39,7 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 
 ## Training plan tables (GC-30)
 
-- `plan_week` (keyed by its Monday), `plan_slot`, `plan_suggestion`, `weather_forecast`. Weekly load is a query over `activity.trainingLoad`, not a table.
+- `plan_week` (keyed by its Monday), `plan_slot`, `plan_suggestion`, `weather_forecast`, `weather_day` (GC-15: daily forecast for today and tomorrow). Weekly load is a query over `activity.trainingLoad`, not a table.
 - `plan_suggestion` never changes a slot by itself (D11). Apply stores the slot's previous row, keep leaves the slot alone, and undo returns the suggestion to `pending`.
 - Not wired to any screen yet. Repos only: `src/db/repos/plan.ts`, with pure rules in `plan-rules.ts`.
 
@@ -92,7 +92,6 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 - Hosting (home machine + Tailscale vs managed).
 - FIT file parsing library.
 - Passkey (WebAuthn) library and fallback password storage (D7).
-- Weather provider and forecast source for the plan.
 - Readiness score: computed in `src/metrics/` (GC-12, see `decisions.md`, question 7). Garmin's training readiness endpoint returns 404.
 
 UI reference: [`ui-mockup.md`](ui-mockup.md).

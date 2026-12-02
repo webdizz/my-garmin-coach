@@ -5,13 +5,20 @@ import { youProfileRepo } from '../../db/repos/you-profile';
 import { computeMetrics } from '../../metrics';
 import { loadMetricInputs } from '../../metrics/load-inputs';
 import { addDays } from '../../metrics/dates';
-import { localDay } from '../../you/state';
+import { localDay, localDayIn } from '../../you/state';
+import { settingsRepo } from '../../db/repos/settings';
+import { DEFAULT_WEATHER_LIMITS } from '../../db/repos/plan-rules';
+import { weatherDayRepo } from '../../db/repos/weather-day';
 import { classifyIntensity } from '../library/classify';
 import { buildLibrary, intensityOfRow, type Template } from '../library/library';
 import { sportFamily } from '../library/sport';
 import { ceilingFor, type Ceiling, type RecentSession } from './ceiling';
 import { EXPLORE_CATALOG, pickExplore, type RecentFact } from './explore';
-import { todayOptions, type TodayOption } from './options';
+import { todayOptions, weatherPlan, type TodayOption } from './options';
+import type { DayWeather, WeatherContext } from './weather';
+
+/** A stored forecast older than this is treated as missing (GC-15). */
+export const WEATHER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Look-back for the workout library, in local days ending today. */
 const LIBRARY_DAYS = 365;
@@ -35,6 +42,36 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+/** Today and tomorrow from stored rows. A row older than `WEATHER_MAX_AGE_MS` counts as missing. */
+export function weatherFromRows(
+  rows: readonly {
+    date: string;
+    tempMinC: number;
+    tempMaxC: number;
+    precipMm: number;
+    precipProbPct: number;
+    windMaxKph: number;
+    fetchedAt: Date;
+  }[],
+  limits: WeatherContext['limits'],
+  now: Date,
+  today: string = localDay(now)
+): WeatherContext {
+  const fresh = (date: string): DayWeather | null => {
+    const r = rows.find((x) => x.date === date);
+    if (!r || now.getTime() - r.fetchedAt.getTime() > WEATHER_MAX_AGE_MS) return null;
+    return {
+      date: r.date,
+      tempMinC: r.tempMinC,
+      tempMaxC: r.tempMaxC,
+      precipMm: r.precipMm,
+      precipProbPct: r.precipProbPct,
+      windMaxKph: r.windMaxKph,
+    };
+  };
+  return { today: fresh(today), tomorrow: fresh(addDays(today, 1)), limits };
+}
+
 /** Loads everything the Plan options need and runs the rules. Reads typed tables only. */
 export async function getTodayOptions(
   db: Db,
@@ -43,11 +80,34 @@ export async function getTodayOptions(
   const now = opts.now ?? new Date();
   const asOf = localDay(now);
 
-  const [{ input, activityRows: recentRows }, libraryRows, slots] = await Promise.all([
+  const settings = settingsRepo(db);
+  const [
+    { input, activityRows: recentRows },
+    libraryRows,
+    slots,
+    weatherRows,
+    limits,
+    place,
+    placeZone,
+  ] = await Promise.all([
     loadMetricInputs(db, asOf),
     activityRepo(db).range(addDays(asOf, -(LIBRARY_DAYS - 1)), asOf),
     youProfileRepo(db).activeSlots(),
+    // A wide window; weatherFromRows picks the place's today and tomorrow.
+    weatherDayRepo(db).range(addDays(asOf, -1), addDays(asOf, 2)),
+    settings.get('weather.limits'),
+    settings.get('weather.location'),
+    settings.get('weather.timezone'),
   ]);
+  // No place = no weather, even if rows linger. Forecast days follow the place's timezone.
+  const weather = place
+    ? weatherFromRows(
+        weatherRows,
+        limits ?? DEFAULT_WEATHER_LIMITS,
+        now,
+        placeZone ? localDayIn(now, placeZone) : asOf
+      )
+    : undefined;
 
   const metrics = computeMetrics(input);
   const library: Template[] = buildLibrary(libraryRows, asOf);
@@ -106,7 +166,8 @@ export async function getTodayOptions(
     library,
     ceiling,
     recent.filter((r) => r.date >= historyFrom),
-    asOf
+    asOf,
+    weatherPlan(weather)?.prefer ?? null
   );
 
   const options = todayOptions({
@@ -116,6 +177,7 @@ export async function getTodayOptions(
     today: asOf,
     trainingSlots: slots,
     recentActivities: recent,
+    weather,
   });
 
   const note = library.length === 0 ? LIBRARY_EMPTY_NOTE : ceiling.note;

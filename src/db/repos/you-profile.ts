@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../client';
+import { InputError } from '../input-error';
 import {
   dailyCheckin,
   FEELINGS,
@@ -19,7 +20,7 @@ const MAX_NOTE = 500;
 
 export type Feeling = (typeof FEELINGS)[number];
 
-export class ProfileInputError extends Error {}
+export class ProfileInputError extends InputError {}
 
 function text(value: unknown, field: string, max: number, required: boolean): string | null {
   if (value === undefined || value === null || value === '') {

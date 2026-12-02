@@ -21,3 +21,16 @@ export function sportFamily(typeKey: string | null): string | null {
   if (!typeKey) return null;
   return FAMILY_BY_TYPE.get(typeKey) ?? 'other';
 }
+
+/** Families done indoors whatever the weather (GC-15). Family-level: treadmill runs count as `run`, so they are not indoor here. */
+const INDOOR_FAMILIES: ReadonlySet<string> = new Set(['strength', 'mobility']);
+
+/** Whether a family is an indoor option when the weather is bad. Swim and unknown families are neutral (false). */
+export function isIndoor(family: string): boolean {
+  return INDOOR_FAMILIES.has(family);
+}
+
+/** Families that need the weather to be fine. Used to demote outdoor options on wet days (GC-15). */
+export function isOutdoor(family: string): boolean {
+  return family === 'run' || family === 'ride' || family === 'walk' || family === 'other';
+}

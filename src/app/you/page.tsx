@@ -4,7 +4,14 @@ import { getLoginStatus } from '@/auth/status';
 import { getDb } from '@/db';
 import { getSyncService } from '@/sync';
 import { AUTO_LOCK_MINUTES, LockControls } from '@/components/lock-controls';
-import { AddNiggle, FeelingPills, KeyExpiryForm, RefreshNow, ResolveNiggle } from '@/you/actions';
+import {
+  AddNiggle,
+  FeelingPills,
+  KeyExpiryForm,
+  RefreshNow,
+  ResolveNiggle,
+  WeatherLocationForm,
+} from '@/you/actions';
 import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
 import { getYouState } from '@/you/state';
 
@@ -103,6 +110,17 @@ async function YouContent() {
             ))}
           </ul>
         )}
+      </Section>
+
+      <Section title="Weather">
+        <div className="flex flex-col gap-3 text-[14px]">
+          <p className="text-[12px] text-[var(--color-muted)]">
+            {state.weatherLocation
+              ? `${state.weatherLocation.label} · forecast ${formatLocal(state.weatherFetchedAt)}`
+              : 'Off. Set a place to use the forecast in today’s options.'}
+          </p>
+          <WeatherLocationForm current={state.weatherLocation} />
+        </div>
       </Section>
 
       <Section title="Data">

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { FEELINGS } from './format';
+import { locationFromFields } from '@/weather/input';
 
 type Post = { action: string } & Record<string, unknown>;
 
@@ -164,6 +165,84 @@ export function RefreshNow() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Location for the weather forecast (GC-15). Empty fields clear it. Coordinates are personal data: never echoed. */
+export function WeatherLocationForm({
+  current,
+}: {
+  current: { label: string; lat: number; lon: number } | null;
+}) {
+  const { send, pending, error } = useYouAction();
+  const [label, setLabel] = useState(current?.label ?? '');
+  const [lat, setLat] = useState(current ? String(current.lat) : '');
+  const [lon, setLon] = useState(current ? String(current.lon) : '');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const field =
+    'mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]';
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const parsed = locationFromFields({ label, lat, lon });
+        if (!parsed.ok) {
+          setFieldError(parsed.error);
+          return;
+        }
+        setFieldError(null);
+        send({ action: 'setWeatherLocation', location: parsed.location });
+      }}
+    >
+      <label className="text-[12px] text-[var(--color-muted)]">
+        Weather place name
+        <input
+          value={label}
+          onChange={(e) => {
+            setLabel(e.target.value);
+          }}
+          maxLength={60}
+          className={field}
+        />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-[12px] text-[var(--color-muted)]">
+          Latitude
+          <input
+            inputMode="decimal"
+            value={lat}
+            onChange={(e) => {
+              setLat(e.target.value);
+            }}
+            className={field}
+          />
+        </label>
+        <label className="text-[12px] text-[var(--color-muted)]">
+          Longitude
+          <input
+            inputMode="decimal"
+            value={lon}
+            onChange={(e) => {
+              setLon(e.target.value);
+            }}
+            className={field}
+          />
+        </label>
+      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="self-start rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
+      >
+        Save location
+      </button>
+      {(fieldError ?? error) && (
+        <p role="alert" className="text-[13px] text-[var(--color-bad)]">
+          {fieldError ?? error}
+        </p>
+      )}
+    </form>
   );
 }
 

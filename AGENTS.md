@@ -138,7 +138,7 @@ scripts/             # CI/quality scripts
   - `sync_run` — sync history (trigger, status, error)
   - `settings` — typed key/value store (units, sync.hour, etc.)
   - Typed health tables (GC-29, filled from `raw_json` by `src/project`): `daily_metric`, `sleep_night`, `vo2max_reading`, `fitness_age`, `activity`
-  - Plan tables (GC-30; the Plan screen reads and writes sessions from GC-16): `plan_week`, `plan_slot`, `plan_suggestion`, `weather_forecast`
+  - Plan tables (GC-30; the Plan screen reads and writes sessions from GC-16): `plan_week`, `plan_slot`, `plan_suggestion`, `weather_forecast`; `weather_day` (GC-15, daily forecast from Open-Meteo)
 - **Test helper:** `createTestDb()` for in-memory migrations
 - **Repos:** Typed, one per table (rawJsonRepo, syncRunRepo, settingsRepo)
 - **Environment:** `DATABASE_URL` (default `file:./data/app.db`)
