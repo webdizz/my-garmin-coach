@@ -153,14 +153,25 @@ function DayCell({
     <Link
       href={href}
       aria-current={active ? 'date' : undefined}
+      data-testid="day-cell"
       className={`flex flex-col items-center gap-1 rounded-lg border px-0.5 pb-2 pt-1 text-[11px] ${
         active
           ? 'border-[var(--border-accent)] text-[var(--color-accent)]'
           : 'border-[var(--color-line)] text-[var(--color-muted)]'
       }`}
     >
-      <span className="flex w-full items-end justify-center" aria-hidden="true">
+      <span data-testid="day-label" className="flex flex-col items-center leading-tight">
+        {label}
+        <b className="text-[15px] text-[var(--color-text)]">{Number(day.date.slice(8))}</b>
+      </span>
+      <span
+        data-testid="day-bar-area"
+        className="flex w-full items-end justify-center"
+        style={{ height: `${BAR_AREA_PX}px` }}
+        aria-hidden="true"
+      >
         <i
+          data-testid="day-bar"
           className="w-3/5 rounded-[4px] opacity-90"
           style={{
             height: minutes ? `${Math.max(BAR_MIN_PX, (minutes / peak) * BAR_AREA_PX)}px` : '2px',
@@ -168,8 +179,6 @@ function DayCell({
           }}
         />
       </span>
-      {label}
-      <b className="text-[15px] text-[var(--color-text)]">{Number(day.date.slice(8))}</b>
       <span className="sr-only">
         {count === 0 ? 'no activities' : `${count} activities, ${minutes} min recorded`}
         {easyPercent === null ? '' : `, ${100 - easyPercent}% hard`}
