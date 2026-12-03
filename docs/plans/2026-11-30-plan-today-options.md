@@ -45,7 +45,7 @@ Optional in Phase A, only if raw data confirms it: Garmin's `trainingEffectLabel
    - Readiness `ready` → `hard`. `good to train` → `moderate`. `take it easy` → `easy`. `rest` → `rest`. `null` (not enough data) → `moderate` with the reason "not enough data".
    - Any `alert` signal → at most `easy`, and `note = INFORMATIONAL_NOTE` plus a clinician suggestion (reuse `src/metrics/signals.ts`). A `watch` signal lowers the ceiling by one step.
    - Load band `very_high` → at most `easy`. `high` → at most `moderate`.
-   - A `hard` activity in the last 48 h → at most `moderate`.
+   - A `hard` activity today or yesterday → at most `easy` (GC-46; was `moderate`). A `hard` activity 2 days ago → at most `moderate`. The most recent hard session decides. Windows are `CEILING_CONFIG.hardEasyDays` (1) and `hardModerateDays` (2).
    - Duration cap: `rest`/`easy` → the user's own median easy duration (default 45 min). Otherwise no cap.
    - The result is the minimum of all rules. Each rule that applied adds its `Evidence` (the numbers used).
    - Constants go in `CEILING_CONFIG`.

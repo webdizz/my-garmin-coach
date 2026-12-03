@@ -27,6 +27,14 @@ open the entry for the area you are touching.
 - A late pick (made after the activity synced) is matched on the next sync that stores today's activities. `pickToday` does not match immediately. Sync re-pulls the last 3 days each run, so this is at most one sync later.
 - Week-load minutes and the easy share now come from activities. Moderate counts as easy.
 
+## GC-46: Hard session caps the next day at easy
+
+**Changed:**
+
+- `src/plan/recommend/ceiling.ts`: a hard session today or yesterday now caps the ceiling at `easy` (was `moderate`). A hard session 2 days ago caps at `moderate`. The most recent hard session decides. `CEILING_CONFIG.hardLookbackDays` is replaced by `hardEasyDays` (1) and `hardModerateDays` (2).
+
+**Not yet done (from the ticket's review list):** Z4+Z5 threshold, TE-only fallback in `classifyIntensity`, and the wording of the "Fits the moderate ceiling" note.
+
 ## GC-39: Plan rules, intensity ceiling and today's options (Phase B)
 
 **Added:**
@@ -39,7 +47,7 @@ open the entry for the area you are touching.
 
 **Configuration:**
 
-- Starting values in `CEILING_CONFIG` (48 h window as today and yesterday, 45 min default easy duration). Tune on real data after GC-40.
+- Starting values in `CEILING_CONFIG`: a hard session today or yesterday caps at easy (`hardEasyDays`), 2 days ago caps at moderate (`hardModerateDays`), 45 min default easy duration. Tune on real data after GC-40.
 
 **Gotchas:**
 

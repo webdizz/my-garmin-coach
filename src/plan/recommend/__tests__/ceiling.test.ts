@@ -102,20 +102,42 @@ describe('ceilingFor load', () => {
 });
 
 describe('ceilingFor recent hard session', () => {
-  it('today is within the 48 h window and caps at moderate', () => {
+  it('today caps at easy', () => {
     const c = ceilingFor(base({ recent: [{ date: ASOF, intensity: 'hard' }] }));
-    expect(c.max).toBe('moderate');
+    expect(c.max).toBe('easy');
+    expect(c.causes).toContain('hard session in the last 24 h');
   });
 
-  it('yesterday is within the window', () => {
+  it('yesterday caps at easy', () => {
     expect(ceilingFor(base({ recent: [{ date: '2030-03-09', intensity: 'hard' }] })).max).toBe(
-      'moderate'
+      'easy'
     );
   });
 
-  it('two days ago is outside the window', () => {
-    expect(ceilingFor(base({ recent: [{ date: '2030-03-08', intensity: 'hard' }] })).max).toBe(
+  it('two days ago caps at moderate', () => {
+    const c = ceilingFor(base({ recent: [{ date: '2030-03-08', intensity: 'hard' }] }));
+    expect(c.max).toBe('moderate');
+    expect(c.causes).toContain('hard session in the last 48 h');
+  });
+
+  it('three days ago is outside the window', () => {
+    expect(ceilingFor(base({ recent: [{ date: '2030-03-07', intensity: 'hard' }] })).max).toBe(
       'hard'
+    );
+  });
+
+  it('the most recent hard session decides the cap', () => {
+    const c = ceilingFor(
+      base({
+        recent: [
+          { date: '2030-03-08', intensity: 'hard' },
+          { date: '2030-03-09', intensity: 'hard' },
+        ],
+      })
+    );
+    expect(c.max).toBe('easy');
+    expect(c.reasons).toContainEqual(
+      expect.objectContaining({ metric: 'days_since_hard_session', from: '2030-03-09', value: 1 })
     );
   });
 

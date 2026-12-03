@@ -8,8 +8,10 @@ import type { Intensity } from '../library/classify';
  * Tests pin these values, so change them here only.
  */
 export const CEILING_CONFIG = {
-  /** A hard session on today or yesterday caps intensity at moderate. 48 h in whole local days. */
-  hardLookbackDays: 1,
+  /** A hard session on today or yesterday (whole local days, 0 or 1) caps intensity at easy. */
+  hardEasyDays: 1,
+  /** A hard session 2 days ago (48 h in whole local days) caps intensity at moderate. */
+  hardModerateDays: 2,
   /** Easy/rest duration cap when the user has no easy history yet. */
   defaultEasyDurationS: 45 * 60,
   clinicianHint: 'If this continues past a week, talk to a clinician.',
@@ -135,25 +137,17 @@ export function ceilingFor(input: CeilingInput): Ceiling {
     reasons.push(...input.load.evidence);
   }
 
-  const hardRecent = input.recent.filter(
-    (r) =>
-      r.intensity === 'hard' &&
-      daysBetween(r.date, asOf) <= CEILING_CONFIG.hardLookbackDays &&
-      daysBetween(r.date, asOf) >= 0
-  );
-  if (hardRecent.length > 0) {
-    max = lower(max, 'moderate');
-    causes.push('hard session in the last 48 h');
-    const latest = hardRecent.reduce((a, b) => (a.date >= b.date ? a : b));
+  const hardDays = input.recent
+    .filter((r) => r.intensity === 'hard')
+    .map((r) => ({ date: r.date, ago: daysBetween(r.date, asOf) }))
+    .filter((r) => r.ago >= 0 && r.ago <= CEILING_CONFIG.hardModerateDays);
+  if (hardDays.length > 0) {
+    const latest = hardDays.reduce((a, b) => (a.ago <= b.ago ? a : b));
+    const within24h = latest.ago <= CEILING_CONFIG.hardEasyDays;
+    max = lower(max, within24h ? 'easy' : 'moderate');
+    causes.push(within24h ? 'hard session in the last 24 h' : 'hard session in the last 48 h');
     reasons.push(
-      ev(
-        'days_since_hard_session',
-        latest.date,
-        asOf,
-        daysBetween(latest.date, asOf),
-        'days',
-        hardRecent.length
-      )
+      ev('days_since_hard_session', latest.date, asOf, latest.ago, 'days', hardDays.length)
     );
   }
 
