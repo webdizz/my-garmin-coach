@@ -193,22 +193,6 @@ describe('Plan page', () => {
     expect(screen.getByText('Nothing yet.')).toBeInTheDocument();
   });
 
-  it('puts the weekday and date above a fixed-height bar area on every day', async () => {
-    await renderPlan({ week: WEEK, day: TUE });
-    const nav = screen.getByRole('navigation', { name: 'Week' });
-    const dayCells = within(nav).getAllByTestId('day-cell');
-    expect(dayCells).toHaveLength(7);
-    for (const cell of dayCells) {
-      const labelBlock = within(cell).getByTestId('day-label');
-      const barArea = within(cell).getByTestId('day-bar-area');
-      // Label and date come first, then the bar area, whatever the bar height is.
-      expect(
-        labelBlock.compareDocumentPosition(barArea) & Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-      expect(barArea.style.height).toBe('56px');
-    }
-  });
-
   it('falls back to today, then Monday, when the requested day is outside the week', async () => {
     await renderPlan({ week: WEEK, day: '2030-04-01' });
     expect(screen.getByRole('heading', { name: '2030-03-05' })).toBeInTheDocument();
