@@ -1,0 +1,96 @@
+{
+  "schema": "sdlc-factory/code-review-final@1",
+  "passed": true,
+  "decision": "approve",
+  "gate_decision": {
+    "gate": "code-review.final",
+    "decision": "approve",
+    "source": "hitl",
+    "rationale": "user accepted recommendations; CR-001, CR-002 fix-later"
+  },
+  "gates": [
+    {
+      "gate": "code-review.final",
+      "decision": "approve",
+      "source": "hitl",
+      "rationale": "user accepted recommendations; CR-001, CR-002 fix-later"
+    }
+  ],
+  "reviewed_head": "3e58ba16c67d210252a19e1d72d90a1dc65d649f",
+  "rounds": ["final"],
+  "rationale": "No blocking findings; 2 advisory documentation-accuracy findings, 0 deferred, 0 dismissed. Confidence is low because there is no story/spec (acceptance not run) and the compact profile ran only the edge-case lens.",
+  "confidence": "low",
+  "check_confidence": null,
+  "risk_flags": [],
+  "open": 0,
+  "closed": {
+    "fixed": 0,
+    "moot": 0,
+    "decided": 0,
+    "wont_fix": 0
+  },
+  "findings": [
+    {
+      "id": "CR-001",
+      "kind": "code",
+      "severity": "minor",
+      "triage": "advisory",
+      "file": "docs/changes.md",
+      "line": 58,
+      "title": "Determinism note omits recent activities",
+      "problem": "The note says a change in the library, ceiling or forecast can change the explore pick within a day. pickExplore also depends on recent activities (isNew and the familiar-family filter in src/plan/recommend/explore.ts).",
+      "impact": "Docs only, no behaviour effect. Trigger: a same-day sync adds an activity that changes recent history without changing the library, and the pick can change for an unlisted cause.",
+      "recommendation": "Reword to: \"A change in the library, recent activities, ceiling or forecast can change it within a day.\"",
+      "status": "wont-fix",
+      "disposition": {
+        "rationale": "recommended action accepted",
+        "source": "hitl",
+        "action": "fix-later"
+      }
+    },
+    {
+      "id": "CR-002",
+      "kind": "code",
+      "severity": "minor",
+      "triage": "advisory",
+      "file": "docs/changes.md",
+      "line": 393,
+      "title": "Outdoor preference also covers extreme tomorrow",
+      "problem": "The entry says a dry today before a wet tomorrow puts outdoor options first. weatherPlan in src/plan/recommend/options.ts does so for any non-dry tomorrow, including extreme.",
+      "impact": "Docs only, no behaviour effect. Trigger: dry today and extreme tomorrow; a reader would expect unchanged ranking.",
+      "recommendation": "Reword to: \"Dry today before a wet or extreme tomorrow: outdoor options first.\"",
+      "status": "wont-fix",
+      "disposition": {
+        "rationale": "recommended action accepted",
+        "source": "hitl",
+        "action": "fix-later"
+      }
+    }
+  ],
+  "deferred": [],
+  "coverage_graded_at": "final",
+  "business_review": [],
+  "standards_review": [
+    {
+      "kind": "commit-format",
+      "status": "na",
+      "notes": "Standards audit not expected for this round."
+    },
+    {
+      "kind": "code-quality",
+      "status": "na",
+      "notes": "Standards audit not expected for this round."
+    },
+    {
+      "kind": "security",
+      "status": "na",
+      "notes": "Standards audit not expected for this round."
+    }
+  ],
+  "final_round": {
+    "decision": "approve",
+    "rationale": "No blocking findings; 2 advisory documentation-accuracy findings, 0 deferred, 0 dismissed. Confidence is low because there is no story/spec (acceptance not run) and the compact profile ran only the edge-case lens.",
+    "confidence": "low",
+    "risk_flags": []
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "branch": "gc-44",
+  "head": "3e58ba16c67d210252a19e1d72d90a1dc65d649f",
+  "runner": "npm",
+  "started_at": "2026-12-05T18:03:04+00:00",
+  "completed_at": "2026-12-05T19:56:35+00:00",
+  "status": "PASSED",
+  "drift_detected": false,
+  "gates": [
+    {
+      "id": "lint",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 9490,
+      "command": "npm run lint",
+      "exit_code": 0,
+      "notes": "0 errors, 77 warnings"
+    },
+    {
+      "id": "build",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 9668,
+      "command": "npm run build",
+      "exit_code": 0
+    },
+    {
+      "id": "unit",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 3619,
+      "command": "npm test -- --ci --watchAll=false",
+      "exit_code": 0
+    },
+    {
+      "id": "verify",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 5793499,
+      "command": "npm run verify",
+      "exit_code": 0,
+      "notes": "Full run per AGENTS.md, including mutation (score 84.33, break 82.5); 633 tests passed"
+    },
+    {
+      "id": "secrets-staged",
+      "source": "hook",
+      "status": "SKIPPED",
+      "duration_ms": 89,
+      "command": "gitleaks git --pre-commit --staged --redact --no-banner -c .gitleaks.toml",
+      "exit_code": 0,
+      "notes": "Nothing staged: \"scanned ~0 bytes (0)\". Stage changes to enable; secrets-history covers committed content"
+    },
+    {
+      "id": "privacy",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 962,
+      "command": "scripts/guard-privacy.sh --staged",
+      "exit_code": 0,
+      "notes": "Index path check ran; nothing staged, so the staged content scan had no files"
+    },
+    {
+      "id": "typecheck",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 1877,
+      "command": "npm run typecheck",
+      "exit_code": 0
+    },
+    {
+      "id": "test-pre-commit",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 989088,
+      "command": "npm run test:pre-commit",
+      "exit_code": 0
+    },
+    {
+      "id": "audit",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 1582,
+      "command": "npm audit --omit=dev --audit-level=high",
+      "exit_code": 0,
+      "notes": "4 moderate advisories, below the high threshold"
+    },
+    {
+      "id": "secrets-history",
+      "source": "hook",
+      "status": "PASS",
+      "duration_ms": 221,
+      "command": "gitleaks git --redact --no-banner -c .gitleaks.toml",
+      "exit_code": 0,
+      "notes": "gitleaks printed \"0 commits scanned\" but scanned ~2.17 MB, no leaks"
+    },
+    {
+      "id": "lint-staged",
+      "source": "hook",
+      "status": "N/A",
+      "command": "npx lint-staged",
+      "notes": "Nothing staged, and the command rewrites files; lint gate covers the source"
+    }
+  ],
+  "failures": {}
+}
