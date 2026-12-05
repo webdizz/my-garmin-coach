@@ -36,7 +36,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
-    "ulid": "^3.0.2"
+    "ulid": "^3.0.2",
+    "uplot": "1.6.32"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
