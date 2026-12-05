@@ -1,4 +1,5 @@
-import { TRENDS_RANGES, trendsSeries } from '../screens';
+import { trendsSeries } from '../screens';
+import { TRENDS_RANGES } from '@/trends/ranges';
 import { series } from '../series';
 
 describe('mock series', () => {
@@ -18,7 +19,7 @@ describe('trends mock', () => {
 
   it('builds one point per day in the range', () => {
     const s = trendsSeries(7);
-    expect(s.hrv).toHaveLength(7);
+    expect(s.vo2).toHaveLength(7);
     expect(s.acute).toHaveLength(7);
     expect(s.chronic).toHaveLength(7);
   });

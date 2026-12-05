@@ -1,7 +1,35 @@
 /** @jest-environment jsdom */
 import { render, screen } from '@testing-library/react';
+import { createTestDb } from '@/db/testing';
+import type { Db } from '@/db/client';
+import { dailyMetricRepo } from '@/db/repos/daily-metrics';
+import { addDays, localDay } from '@/trends/window';
 import TrendsPage from '../page';
 import { TrendsBody } from '../trends-body';
+
+const dbRef: { db?: Db } = {};
+const db = (): Db => {
+  if (!dbRef.db) throw new Error('test db not ready');
+  return dbRef.db;
+};
+jest.mock('server-only', () => ({}));
+jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
+jest.mock('@/components/hrv-uplot-chart', () => ({
+  HrvUplotChart: (p: { ariaLabel: string }) => <div role="img" aria-label={p.ariaLabel} />,
+}));
+
+/** Synthetic HRV rows for the last `count` local days, ending today. */
+async function seed(db: Db, count: number) {
+  const today = localDay(new Date());
+  const repo = dailyMetricRepo(db);
+  for (let i = 0; i < count; i++) {
+    await repo.upsert(addDays(today, -i), { hrvLastNight: 50 + (i % 5) });
+  }
+}
+
+beforeEach(async () => {
+  dbRef.db = await createTestDb();
+});
 
 describe('Trends page', () => {
   it('renders a synchronous shell with the title', () => {
@@ -34,5 +62,48 @@ describe('Trends page', () => {
   it('lists the sample activities', async () => {
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText('Tempo intervals')).toBeInTheDocument();
+  });
+
+  it('shows coverage from stored rows for a fully seeded 30-day window', async () => {
+    await seed(db(), 30);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/30 of 30 days with readings/)).toBeInTheDocument();
+  });
+
+  it('shows coverage over 365 days when 1Y is selected', async () => {
+    await seed(db(), 40);
+    render(await TrendsBody({ searchParams: Promise.resolve({ range: '1y' }) }));
+    expect(screen.getByRole('img', { name: 'HRV, last 365 days' })).toBeInTheDocument();
+    expect(screen.getByText(/40 of 365 days with readings/)).toBeInTheDocument();
+  });
+
+  it('shows no mock HRV headline or normal-range caption', async () => {
+    await seed(db(), 30);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByText(/48 ms/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/45–58/)).not.toBeInTheDocument();
+  });
+
+  it('shows the latest reading and the band caption from stored rows', async () => {
+    await seed(db(), 30);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/Latest 50 ms · /)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Shaded band: your 28-day normal range, .* ms \(from 28 readings\)/)
+    ).toBeInTheDocument();
+  });
+
+  it('explains the missing band when fewer than 14 readings exist', async () => {
+    await seed(db(), 5);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByText('Normal range needs 14 HRV readings in the last 28 days (5 so far).')
+    ).toBeInTheDocument();
+  });
+
+  it('shows no latest readout when there are no readings', async () => {
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.queryByText(/Latest /)).not.toBeInTheDocument();
+    expect(screen.getByText(/0 of 30 days with readings/)).toBeInTheDocument();
   });
 });

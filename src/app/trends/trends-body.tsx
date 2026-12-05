@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { Card, Section, TONE_TEXT } from '@/components/mock-ui';
 import { LineChart, LoadChart } from '@/components/mock-charts';
 import { firstParam } from '@/lib/search-params';
-import { ACTIVITIES, TRENDS_HEADLINES, TRENDS_RANGES, trendsSeries } from '@/mock/screens';
+import { HrvUplotChart } from '@/components/hrv-uplot-chart';
+import { ACTIVITIES, TRENDS_HEADLINES, trendsSeries } from '@/mock/screens';
+import { loadHrvSeries } from '@/trends/load-hrv';
+import { TRENDS_RANGES } from '@/trends/ranges';
 
 /** Range from the URL (?range=7D). Unknown values fall back to 30D, as in the mockup. */
 function pickRange(raw: string | undefined) {
@@ -19,6 +22,8 @@ export async function TrendsBody({
   const range = pickRange(firstParam(rawRange));
   const s = trendsSeries(range.days);
   const h = TRENDS_HEADLINES;
+  const hrv = await loadHrvSeries(range.days);
+  const fmt = (v: number) => String(Math.round(v));
 
   return (
     <>
@@ -45,20 +50,20 @@ export async function TrendsBody({
       <Card>
         <div className="flex items-center justify-between">
           <p className="font-semibold">HRV</p>
-          <span className={`text-[12px] ${TONE_TEXT[h.hrv.tone]}`}>
-            {h.hrv.value} · {h.hrv.delta}
-          </span>
+          {hrv.latest && (
+            <span className="text-[12px] text-[var(--color-muted)]">
+              Latest {fmt(hrv.latest.value)} ms · {hrv.latest.date}
+            </span>
+          )}
         </div>
-        <LineChart
-          data={s.hrv}
-          color="ok"
-          min={35}
-          max={68}
-          band={[45, 58]}
-          label={`HRV, last ${range.days} days`}
-        />
+        <HrvUplotChart days={hrv.days} band={hrv.band} ariaLabel={`HRV, last ${range.days} days`} />
         <p className="text-[12px] text-[var(--color-muted)]">
-          Shaded band = your normal range (45–58 ms)
+          {hrv.coverage.withReadings} of {hrv.coverage.days} days with readings
+        </p>
+        <p className="text-[12px] text-[var(--color-muted)]">
+          {hrv.band
+            ? `Shaded band: your 28-day normal range, ${fmt(hrv.band.low)}–${fmt(hrv.band.high)} ms (from ${hrv.band.n} readings)`
+            : `Normal range needs 14 HRV readings in the last 28 days (${hrv.bandReadings} so far).`}
         </p>
       </Card>
 

@@ -7,15 +7,7 @@ import { series } from './series';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'accent' | 'neutral';
 
-export const TRENDS_RANGES = [
-  { label: '7D', days: 7 },
-  { label: '30D', days: 30 },
-  { label: '90D', days: 90 },
-  { label: '1Y', days: 365 },
-] as const;
-
 export const TRENDS_HEADLINES = {
-  hrv: { value: '48 ms', delta: '▼ 6% vs baseline', tone: 'bad' },
   vo2: { value: '52', delta: '▲ 1.0', tone: 'ok' },
   load: { value: 'ratio 1.12', delta: 'productive', tone: 'accent' },
   rhr: { value: '54 bpm', delta: '▲ 2', tone: 'warn' },
@@ -26,7 +18,6 @@ export function trendsSeries(days: number) {
   const ac = series(days, 60, 30, 12, 5);
   const ch = series(days, 55, 6, 4, 9);
   return {
-    hrv: series(days, 52, 12, -4, 3),
     vo2: series(days, 51, 0.8, 1.1, 7),
     rhr: series(days, 52, 4, 2, 11),
     acute: ac,

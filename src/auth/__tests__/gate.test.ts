@@ -19,6 +19,11 @@ describe('gate', () => {
     }
   );
 
+  it('keeps /trends out of the public lists', () => {
+    expect(isPublicPath('/trends')).toBe(false);
+    expect(decideAccess('/trends', false)).toBe('redirect-login');
+  });
+
   it('redirects unauthenticated pages to login', () => {
     expect(decideAccess('/', false)).toBe('redirect-login');
     expect(decideAccess('/trends', false)).toBe('redirect-login');
