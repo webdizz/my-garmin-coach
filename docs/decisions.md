@@ -84,9 +84,12 @@ Candidates under evaluation:
 
 ## D11. Suggested plan changes need confirmation
 
-- **Why:** weather and recovery can trigger a swap, but the user owns the plan. Suggestions are shown as
-  Apply / Keep. Nothing changes silently.
-- **Status:** accepted (mockup).
+- **Why:** the user owns the plan. A suggested change needs the user's confirmation before it is applied.
+  Nothing changes silently.
+- **Weather:** it no longer yields swap suggestions; it is an input to today's options (D13).
+- **Today:** nothing in the app creates a suggested change, from recovery or anything else. The repository
+  methods and the read-only "Suggested changes" list on Plan remain.
+- **Status:** accepted.
 
 ## D12. Database: async SQLite (libsql/turso) + Drizzle + ULID
 
@@ -96,6 +99,19 @@ Candidates under evaluation:
 - **IDs:** ULID (monotonic factory) instead of UUIDs. Smaller (26 chars vs 36), sortable by creation time, native TypeScript support (`ulid` package v3+). Store as `text(26)` with `$defaultFn(() => ulid())`.
 - **FTS5:** SQLite native for chat/notes search. Upgrade to `pgvector` + embeddings later if needed.
 - **Status:** accepted. Implements GC-6 (DB foundation).
+
+## D13. Plan proposes today's options from the user's own workouts
+
+- **Shape:** rules set the intensity ceiling and the user's own workout library (built from past
+  activities) supplies sessions. A static explore catalog adds one option per day, preferring a new one,
+  and Rest is always offered.
+- **Why:** the Personal API lists no workout library, schedule, calendar or suggestion endpoint, and picking
+  is easier than typing on a phone.
+- **Picks:** a decision log only. They never create or change activities and never feed the rules. The week
+  strip shows real Garmin activities.
+- **Weather:** an input to the options, not a forecast UI.
+- **Later:** an LLM may be added, bounded by the rules. Not built.
+- **Status:** accepted.
 
 ## Open questions
 
