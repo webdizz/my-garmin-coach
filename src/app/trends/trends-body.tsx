@@ -22,7 +22,8 @@ export async function TrendsBody({
   const range = pickRange(firstParam(rawRange));
   const s = trendsSeries(range.days);
   const h = TRENDS_HEADLINES;
-  const hrv = await loadHrvSeries(range.days);
+  const hrvLoad = await loadHrvSeries(range.days);
+  const hrv = hrvLoad.status === 'ok' ? hrvLoad.series : null;
   const fmt = (v: number) => String(Math.round(v));
 
   return (
@@ -50,21 +51,35 @@ export async function TrendsBody({
       <Card>
         <div className="flex items-center justify-between">
           <p className="font-semibold">HRV</p>
-          {hrv.latest && (
+          {hrv?.latest && (
             <span className="text-[12px] text-[var(--color-muted)]">
               Latest {fmt(hrv.latest.value)} ms · {hrv.latest.date}
             </span>
           )}
         </div>
-        <HrvUplotChart days={hrv.days} band={hrv.band} ariaLabel={`HRV, last ${range.days} days`} />
-        <p className="text-[12px] text-[var(--color-muted)]">
-          {hrv.coverage.withReadings} of {hrv.coverage.days} days with readings
-        </p>
-        <p className="text-[12px] text-[var(--color-muted)]">
-          {hrv.band
-            ? `Shaded band: your 28-day normal range, ${fmt(hrv.band.low)}–${fmt(hrv.band.high)} ms (from ${hrv.band.n} readings)`
-            : `Normal range needs 14 HRV readings in the last 28 days (${hrv.bandReadings} so far).`}
-        </p>
+        {hrv === null && <p className="text-[13px]">HRV not available right now</p>}
+        {hrv?.coverage.withReadings === 0 && (
+          <p className="text-[13px]">No HRV readings in this range yet</p>
+        )}
+        {hrv && hrv.coverage.withReadings > 0 && (
+          <HrvUplotChart
+            days={hrv.days}
+            band={hrv.band}
+            ariaLabel={`HRV, last ${range.days} days`}
+          />
+        )}
+        {hrv && (
+          <>
+            <p className="text-[12px] text-[var(--color-muted)]">
+              {hrv.coverage.withReadings} of {hrv.coverage.days} days with readings
+            </p>
+            <p className="text-[12px] text-[var(--color-muted)]">
+              {hrv.band
+                ? `Shaded band: your 28-day normal range, ${fmt(hrv.band.low)}–${fmt(hrv.band.high)} ms (from ${hrv.band.n} readings)`
+                : `Normal range needs 14 HRV readings in the last 28 days (${hrv.bandReadings} so far).`}
+            </p>
+          </>
+        )}
       </Card>
 
       <Card>

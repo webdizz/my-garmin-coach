@@ -17,6 +17,23 @@ jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
 jest.mock('@/components/hrv-uplot-chart', () => ({
   HrvUplotChart: (p: { ariaLabel: string }) => <div role="img" aria-label={p.ariaLabel} />,
 }));
+const failRange = { on: false };
+jest.mock('@/db/repos/daily-metrics', () => {
+  const actual = jest.requireActual<typeof import('@/db/repos/daily-metrics')>(
+    '@/db/repos/daily-metrics'
+  );
+  return {
+    ...actual,
+    dailyMetricRepo: (db: Db) => {
+      const repo = actual.dailyMetricRepo(db);
+      return {
+        ...repo,
+        range: (from: string, to: string) =>
+          failRange.on ? Promise.reject(new Error('boom')) : repo.range(from, to),
+      };
+    },
+  };
+});
 
 /** Synthetic HRV rows for the last `count` local days, ending today. */
 async function seed(db: Db, count: number) {
@@ -29,6 +46,7 @@ async function seed(db: Db, count: number) {
 
 beforeEach(async () => {
   dbRef.db = await createTestDb();
+  failRange.on = false;
 });
 
 describe('Trends page', () => {
@@ -38,6 +56,7 @@ describe('Trends page', () => {
   });
 
   it('defaults to the 30D range', async () => {
+    await seed(db(), 1);
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole('link', { name: '30D' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('img', { name: 'HRV, last 30 days' })).toBeInTheDocument();
@@ -105,5 +124,22 @@ describe('Trends page', () => {
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
     expect(screen.queryByText(/Latest /)).not.toBeInTheDocument();
     expect(screen.getByText(/0 of 30 days with readings/)).toBeInTheDocument();
+  });
+
+  it('shows the HRV error text and keeps the other cards when the read fails', async () => {
+    failRange.on = true;
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('HRV not available right now')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'HRV, last 30 days' })).not.toBeInTheDocument();
+    expect(screen.getByText('VO₂max')).toBeInTheDocument();
+    expect(screen.getByText('Training load')).toBeInTheDocument();
+    expect(screen.getByText('Resting HR')).toBeInTheDocument();
+  });
+
+  it('shows the empty text and coverage, and no chart, when no non-null readings exist', async () => {
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('No HRV readings in this range yet')).toBeInTheDocument();
+    expect(screen.getByText(/0 of 30 days with readings/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'HRV, last 30 days' })).not.toBeInTheDocument();
   });
 });

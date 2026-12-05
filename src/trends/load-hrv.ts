@@ -4,15 +4,26 @@ import { dailyMetricRepo } from '@/db/repos/daily-metrics';
 import { buildHrvSeries, type HrvSeries } from './hrv-series';
 import { addDays, windowFor } from './window';
 
-/** Reads daily_metric for the window (plus the 28-day band lookback) and maps it to an HRV series. */
-export async function loadHrvSeries(
-  days: number,
-  now: Date = new Date()
-): Promise<HrvSeries & { bandReadings: number }> {
+export type HrvLoad =
+  | { status: 'ok'; series: HrvSeries & { bandReadings: number } }
+  | { status: 'error'; errorName: string };
+
+/**
+ * Reads daily_metric for the window (plus the 28-day band lookback) and maps it to an HRV series.
+ * A failed read returns status 'error' with the error name only; the message and rows are never logged.
+ */
+export async function loadHrvSeries(days: number, now: Date = new Date()): Promise<HrvLoad> {
   const { from, to, readFrom } = windowFor(now, days);
   const db = await getDb();
-  const rows = await dailyMetricRepo(db).range(readFrom, to);
+  let rows;
+  try {
+    rows = await dailyMetricRepo(db).range(readFrom, to);
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : 'unknown';
+    console.error('HRV read failed:', errorName);
+    return { status: 'error', errorName };
+  }
   const bandStart = addDays(to, -27);
   const bandReadings = rows.filter((r) => r.hrvLastNight !== null && r.date >= bandStart).length;
-  return { ...buildHrvSeries({ from, to, rows }), bandReadings };
+  return { status: 'ok', series: { ...buildHrvSeries({ from, to, rows }), bandReadings } };
 }
