@@ -13,6 +13,8 @@ open the entry for the area you are touching.
 - `src/plan/match.ts` `matchPicks()`, called from the sync run after projection. A failure is recorded as `[match]` and does not fail the pull.
 - `/api/plan` accepts `pick` (id checked against today's options on the server) and `unpick` (date taken on the server).
 - Plan screen: Today card (limit, note, options with NEW tag, collapsed "Numbers used", Pick/Undo), read-only week strip of real activities, week load from activities.
+- Week overview: one card replaces the separate strip and week-load chart. Each day is a link with a bar of recorded minutes, scaled to the busiest day and shaded easy to hard by that day's easy share (neutral when no intensity), with screen-reader text for minutes and hard share. Day label and number sit above a fixed-height bar area. Total minutes and the easy/hard split sit below.
+- `getPlanState` returns `dayEasyPercent`; `--color-hard` design token; a layout spacer replaces the body bottom padding so the last card clears the tab bar.
 
 **Removed:**
 
@@ -26,6 +28,7 @@ open the entry for the area you are touching.
 - `pickFor` ignores `skipped` and `moved` rows. A skipped slot on the date does not hide the new pick.
 - A late pick (made after the activity synced) is matched on the next sync that stores today's activities. `pickToday` does not match immediately. Sync re-pulls the last 3 days each run, so this is at most one sync later.
 - Week-load minutes and the easy share now come from activities. Moderate counts as easy.
+- A library median of an even count can be fractional (for example 1800.5 s). `/api/plan` rounds the pick duration to whole seconds, because slots accept only whole seconds.
 
 ## GC-46: Hard session caps the next day at easy
 
@@ -40,7 +43,7 @@ open the entry for the area you are touching.
 **Added:**
 
 - `src/plan/recommend/ceiling.ts`: `ceilingFor()` takes the lowest cap of readiness, signals (alert forces easy with the informational note and clinician hint; watch steps down one level), load band, and a hard session on today or yesterday. Easy/rest get a duration cap (user median easy duration, default 45 min).
-- `src/plan/recommend/explore.ts`: static `EXPLORE_CATALOG` and `pickExplore()`, which returns exactly one "new" session per day (not done in the last 90 days, within the ceiling), chosen deterministically by a hash of the day.
+- `src/plan/recommend/explore.ts`: static `EXPLORE_CATALOG` and `pickExplore()`, which returns exactly one session per day within the ceiling, preferring a "new" one (no matching library template and not done in the last 90 days) and falling back to a non-new one when none is new. The final choice is by a hash of the day.
 - `src/plan/recommend/options.ts`: `todayOptions()` returns rest, up to 3 library sessions ranked by ceiling fit, slot fit, variety, recency and key, and one explore session. Weather input is typed but not used yet.
 - `src/plan/recommend/state.ts`: server-only `getTodayOptions()` loader.
 - `src/metrics/load-inputs.ts`: shared loader for the metrics inputs, now used by both Today and Plan.
@@ -52,6 +55,8 @@ open the entry for the area you are touching.
 **Gotchas:**
 
 - No screen uses `getTodayOptions` yet (GC-40); knip may flag it until then.
+- Determinism: the same inputs give the same explore pick. A change in the library, ceiling or forecast can change it within a day.
+- With an empty library, `LIBRARY_EMPTY_NOTE` replaces the ceiling note in `recommend/state.ts`, so an alert's clinician note is not shown.
 - `Evidence` is numeric only; rules that have no natural number use a metric name such as `readiness_score` or `days_since_hard_session`.
 
 ## GC-38: Workout library (Phase A, pure module, no UI)
@@ -77,6 +82,10 @@ open the entry for the area you are touching.
 
 - Intensity uses HR zones first (Z4+Z5 at 20% is hard, Z3+ at 30% is moderate), then training effect
 - Unknown non-null `typeKey` maps to family `other`; a null `typeKey` is excluded
+- The training-effect fallback applies only when the zone total is 0: anaerobic >= 2.0 or aerobic >= 4.0 is hard, aerobic >= 3.0 is moderate, otherwise easy. With neither zones nor training effect the intensity is null
+- Duration buckets: under 30 min is short, over 75 min is long, otherwise medium
+- An activity with null intensity is excluded from the library and never counts as a hard session. It still shows in the Plan week
+- Templates seen fewer than 2 times are dropped. There is no exception for rare families
 
 ## GC-16: Plan week and session CRUD (no schema change)
 
@@ -381,12 +390,12 @@ open the entry for the area you are touching.
 - Setting `weather.location` (label, lat, lon). Set on the You screen, with a Weather section and a Save location form. Empty clears it, and weather is then off.
 - `src/weather/`: `client.ts` (Open-Meteo `/v1/forecast`, host allowlist, 5 s timeout, strict parse), `refresh.ts` (`refreshWeather`: no location is a no-op), `schedule.ts` (fetch times are sync slots minus 1 h: 08:30, 17:00, 22:30 UTC), `index.ts` (`startWeatherScheduler`, started from `instrumentation.ts` before and independent of the Garmin key).
 - `src/plan/recommend/weather.ts`: `WEATHER_CONFIG` (wet at 1 mm or 60%, wind at 40 km/h), `classifyDay` (dry / wet / extreme, with causes and evidence).
-- `todayOptions` takes the forecast. Wet or extreme today: indoor families first, outdoor ranked lower with "Outdoor, ranked lower." Dry today before a wet tomorrow: outdoor options first, hardest allowed. Weather is a first ranker over candidates the ceiling already filtered, so it never raises the ceiling. No forecast gives the same output as before.
+- `todayOptions` takes the forecast. Wet or extreme today: indoor families first, outdoor ranked lower with "Outdoor, ranked lower." Dry today before a wet tomorrow: outdoor options first. Weather is a first ranker over candidates the ceiling already filtered, so it never raises the ceiling. No forecast gives the same output as before.
 - `src/sync/slots.ts` and `scheduler.ts` take an optional slot list. Sync defaults are unchanged.
 
 **Gotchas:**
 
 - Indoor and outdoor are decided per family. `run` includes treadmill runs, so they are demoted on a wet day. Swim is neutral.
-- Explore is one fixed entry and is not re-ranked by weather; only its note changes.
+- Explore is picked from the catalog with the weather indoor/outdoor preference as a soft filter (`explore.ts`, `state.ts`): if no entry within the ceiling matches, the preference is ignored.
 - A forecast older than 24 h counts as missing.
 - Thresholds are first guesses in `WEATHER_CONFIG`; temperature and rain on/off come from `weather.limits`.
