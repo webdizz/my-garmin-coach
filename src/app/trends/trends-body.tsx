@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { Card, Section, TONE_TEXT } from '@/components/mock-ui';
 import { LineChart, LoadChart } from '@/components/mock-charts';
 import { firstParam } from '@/lib/search-params';
@@ -22,6 +23,8 @@ export async function TrendsBody({
   const range = pickRange(firstParam(rawRange));
   const s = trendsSeries(range.days);
   const h = TRENDS_HEADLINES;
+  // The HRV window is "today", which must be computed per request, not at prerender time.
+  await connection();
   const hrvLoad = await loadHrvSeries(range.days);
   const hrv = hrvLoad.status === 'ok' ? hrvLoad.series : null;
   const fmt = (v: number) => String(Math.round(v));

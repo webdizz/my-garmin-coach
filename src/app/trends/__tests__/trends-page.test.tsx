@@ -13,6 +13,8 @@ const db = (): Db => {
   return dbRef.db;
 };
 jest.mock('server-only', () => ({}));
+// jsdom has no Request global, so next/server cannot load here; connection() is a no-op in tests.
+jest.mock('next/server', () => ({ connection: () => Promise.resolve() }));
 jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
 jest.mock('@/components/hrv-uplot-chart', () => ({
   HrvUplotChart: (p: { ariaLabel: string }) => <div role="img" aria-label={p.ariaLabel} />,
