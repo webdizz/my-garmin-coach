@@ -60,6 +60,24 @@ describe('HrvUplotChart', () => {
     expect(data[0][1]).toBe(new Date(2026, 0, 2).getTime() / 1000);
   });
 
+  it('band: adds two edge series, shades between them, and feeds the band values as data', () => {
+    render(<HrvUplotChart days={days} band={band} ariaLabel="x" />);
+    const opts = ctor.mock.calls[0][0] as uPlot.Options;
+    const data = ctor.mock.calls[0][1] as number[][];
+    expect(opts.series).toHaveLength(4);
+    expect(opts.bands).toEqual([{ series: [3, 2], fill: 'rgba(76,195,161,0.15)' }]);
+    expect(data).toHaveLength(4);
+    expect(data[2]).toEqual([45, 45, 45]);
+    expect(data[3]).toEqual([65, 65, 65]);
+  });
+
+  it('no band: two series and no bands option', () => {
+    render(<HrvUplotChart days={days} band={null} ariaLabel="x" />);
+    const opts = ctor.mock.calls[0][0] as uPlot.Options;
+    expect(opts.series).toHaveLength(2);
+    expect(opts.bands).toBeUndefined();
+  });
+
   it('resize: ResizeObserver callback calls setSize with container width', () => {
     const { getByRole } = render(<HrvUplotChart days={days} band={null} ariaLabel="x" />);
     const el = getByRole('img');

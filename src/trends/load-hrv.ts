@@ -14,9 +14,9 @@ export type HrvLoad =
  */
 export async function loadHrvSeries(days: number, now: Date = new Date()): Promise<HrvLoad> {
   const { from, to, readFrom } = windowFor(now, days);
-  const db = await getDb();
   let rows;
   try {
+    const db = await getDb();
     rows = await dailyMetricRepo(db).range(readFrom, to);
   } catch (error) {
     const errorName = error instanceof Error ? error.name : 'unknown';

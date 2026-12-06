@@ -7,7 +7,10 @@ jest.mock('server-only', () => ({}));
 
 const dbRef: { db?: Db } = {};
 const failRange = { on: false };
-jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
+const failOpen = { on: false };
+jest.mock('@/db', () => ({
+  getDb: () => (failOpen.on ? Promise.reject(new Error('open failed')) : Promise.resolve(dbRef.db)),
+}));
 jest.mock('@/db/repos/daily-metrics', () => {
   const actual = jest.requireActual<typeof import('@/db/repos/daily-metrics')>(
     '@/db/repos/daily-metrics'
@@ -28,6 +31,7 @@ jest.mock('@/db/repos/daily-metrics', () => {
 beforeEach(async () => {
   dbRef.db = await createTestDb();
   failRange.on = false;
+  failOpen.on = false;
 });
 
 afterEach(() => {
@@ -41,6 +45,24 @@ describe('loadHrvSeries', () => {
     expect(result.status).toBe('ok');
     if (result.status !== 'ok') throw new Error('expected ok');
     expect(result.series.coverage).toEqual({ withReadings: 1, days: 30 });
+  });
+
+  it('returns status error when the database cannot open, so only the HRV card degrades', async () => {
+    failOpen.on = true;
+    const result = await loadHrvSeries(30, new Date(2026, 11, 5, 12));
+    expect(result).toEqual({ status: 'error', errorName: 'Error' });
+  });
+
+  it('7D range: the band reads the 28-day lookback before the displayed window', async () => {
+    const repo = dailyMetricRepo(dbRef.db as Db);
+    for (let i = 0; i < 14; i++) {
+      await repo.upsert(`2026-11-${String(8 + i).padStart(2, '0')}`, { hrvLastNight: 50 + i });
+    }
+    const result = await loadHrvSeries(7, new Date(2026, 11, 5, 12));
+    if (result.status !== 'ok') throw new Error('expected ok');
+    expect(result.series.coverage.withReadings).toBe(0);
+    expect(result.series.band?.n).toBe(14);
+    expect(result.series.bandReadings).toBe(14);
   });
 
   it('returns status error with the error name when the read rejects', async () => {
