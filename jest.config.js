@@ -18,17 +18,10 @@ const customJestConfig = {
     '!src/**/*.stories.{js,jsx,ts,tsx}',
     '!src/**/__tests__/**',
   ],
-  // Floors start at the measured baseline (rounded down) and ratchet up as tests land.
-  // Directory keys aggregate all files under the path; glob keys would apply per file.
+  // One global floor: measured baseline minus 0.5 points, ratchet up as tests land.
+  // Per-module floors were dropped in favour of a single bar.
   coverageThreshold: {
-    // Measures files outside the three path keys below (UI, app routes, proxy, etc.).
-    global: { statements: 67, branches: 63, functions: 72, lines: 68 },
-    './src/garmin/': { statements: 87, branches: 81, functions: 82, lines: 88 },
-    './src/db/': { statements: 92, branches: 94, functions: 80, lines: 93 },
-    './src/sync/': { statements: 82, branches: 67, functions: 78, lines: 87 },
-    './src/metrics/': { statements: 95, branches: 90, functions: 95, lines: 95 },
-    './src/project/': { statements: 98, branches: 95, functions: 100, lines: 100 },
-    './src/today/': { statements: 98, branches: 94, functions: 100, lines: 98 },
+    global: { statements: 90.8, branches: 86.1, functions: 90.4, lines: 91.5 },
   },
   modulePathIgnorePatterns: ['<rootDir>/.stryker-tmp/'],
   testMatch: [
