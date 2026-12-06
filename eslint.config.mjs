@@ -134,6 +134,8 @@ const eslintConfig = defineConfig([
     '.stryker-tmp/**',
     'reports/**',
     'drizzle/**',
+    // Local, untracked task artifacts (see .gitignore):
+    'docs/superpowers/tasks/**',
   ]),
 ]);
 

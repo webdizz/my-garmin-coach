@@ -22,7 +22,8 @@
     "auth:enroll": "tsx --env-file-if-exists=.env scripts/auth-enroll.ts",
     "knip": "knip",
     "secrets": "gitleaks git --redact --no-banner -c .gitleaks.toml",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:ci && npm run knip && npm run arch && npm run db:check && npm run secrets && npm run mutation",
+    "verify:fast": "npm run format:check && npm run lint && npm run typecheck && npm run test:ci && npm run knip && npm run arch && npm run db:check && npm run secrets",
+    "verify": "npm run verify:fast && npm run mutation",
     "db:check": "node scripts/check-drizzle-drift.mjs",
     "project": "tsx --env-file-if-exists=.env scripts/project.ts"
   },

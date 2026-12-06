@@ -56,3 +56,6 @@ reports/
 
 # per-user Claude Code settings (personal permissions)
 .claude/settings.local.json
+
+# local superpowers task artifacts (not source; also ignored by eslint)
+/docs/superpowers/tasks/

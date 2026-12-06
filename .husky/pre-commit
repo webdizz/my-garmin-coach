@@ -1,7 +1,8 @@
 #!/bin/bash
 
-# Pre-commit hook: secrets/privacy guard, lint, typecheck, and test
-# Runs gitleaks, privacy guard, lint-staged, typecheck, and fast test suite
+# Pre-commit hook: secrets/privacy guard, then the fast quality gates
+# Runs gitleaks, privacy guard, lint-staged, and `npm run verify:fast` (everything in
+# `npm run verify` except mutation testing, which runs on pre-push).
 # Blocks commit if any check fails
 
 set -e
@@ -27,14 +28,9 @@ echo "🛡️  Checking privacy guard (no fixtures/CSV/.env, no Garmin payloads)
 scripts/guard-privacy.sh --staged
 echo ""
 
-# Run TypeScript type checking
-echo "🔧 Running TypeScript type check..."
-npm run typecheck
-echo ""
-
-# Run tests (fast, no coverage, exit on first failure)
-echo "✅ Running tests..."
-npm run test:pre-commit
+# Fast gates: format, lint, typecheck, coverage tests, knip, arch, db:check, secrets
+echo "✅ Running npm run verify:fast..."
+npm run verify:fast
 echo ""
 
 echo "✨ All checks passed! Proceeding with commit."
