@@ -9,6 +9,32 @@ type Band = { low: number; high: number; n: number };
 
 const HEIGHT = 200;
 
+// Canvas cannot read CSS variables, so these mirror design-tokens.css:
+// --color-text (axis labels, brightened from muted for legibility) and --color-line (grid, ticks).
+const AXIS_TEXT = '#e8eef3';
+const AXIS_LINE = '#232d37';
+const AXIS_FONT = '13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+// Month and day only; the year is redundant within a trend range.
+const formatDay = (ts: number) =>
+  new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+const axisOpts: uPlot.Axis[] = [
+  {
+    stroke: AXIS_TEXT,
+    font: AXIS_FONT,
+    grid: { show: false },
+    ticks: { stroke: AXIS_LINE, width: 1 },
+    values: (_self, splits) => splits.map(formatDay),
+  },
+  {
+    stroke: AXIS_TEXT,
+    font: AXIS_FONT,
+    grid: { stroke: AXIS_LINE, width: 1 },
+    ticks: { stroke: AXIS_LINE, width: 1 },
+  },
+];
+
 // x = local-midnight epoch seconds of each YYYY-MM-DD; y = value or null (never 0).
 function toData(days: ReadonlyArray<HrvDay>, band: Band | null): uPlot.AlignedData {
   const xs = days.map((d) => {
@@ -31,6 +57,7 @@ function buildOptions(width: number, band: Band | null): uPlot.Options {
     legend: { show: false },
     cursor: { show: false },
     select: { show: false, left: 0, top: 0, width: 0, height: 0 },
+    axes: axisOpts,
     series,
   };
   if (band) {

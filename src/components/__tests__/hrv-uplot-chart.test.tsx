@@ -40,6 +40,26 @@ const days = [
 const band = { low: 45, high: 65, n: 20 };
 
 describe('HrvUplotChart', () => {
+  it('formats x-axis dates without the year', () => {
+    render(<HrvUplotChart days={days} band={null} ariaLabel="x" />);
+    const opts = ctor.mock.calls[0][0] as uPlot.Options;
+    const xAxis = (opts.axes as uPlot.Axis[])[0];
+    const values = xAxis.values as (u: uPlot, splits: number[]) => string[];
+    const labels = values(undefined as unknown as uPlot, [Date.UTC(2026, 11, 6) / 1000]);
+    expect(labels[0]).not.toMatch(/2026/);
+    expect(labels[0]).toMatch(/Dec/);
+  });
+
+  it('styles axis labels and grid with the design-token colours, not uPlot black', () => {
+    render(<HrvUplotChart days={days} band={null} ariaLabel="x" />);
+    const opts = ctor.mock.calls[0][0] as uPlot.Options;
+    const [xAxis, yAxis] = opts.axes as uPlot.Axis[];
+    expect(xAxis.stroke).toBe('#e8eef3');
+    expect(yAxis.stroke).toBe('#e8eef3');
+    expect(yAxis.grid?.stroke).toBe('#232d37');
+    expect(xAxis.stroke).not.toBe('#000');
+  });
+
   it('creates one uPlot with spanGaps false and points shown', () => {
     const { getByRole } = render(
       <HrvUplotChart days={days} band={band} ariaLabel="HRV, last 3 days" />
