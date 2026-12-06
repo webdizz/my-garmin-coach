@@ -113,11 +113,35 @@ Candidates under evaluation:
 - **Later:** an LLM may be added, bounded by the rules. Not built.
 - **Status:** accepted.
 
+## D14. Charting library: uPlot (switchable later)
+
+- **Why:** the charts are trend overviews (one year of daily values), not touch-driven exploration. uPlot is the
+  smallest option (about 23 KB gzipped, against about 123 KB for Recharts and about 171 KB for modular ECharts;
+  local esbuild measurement, not a Next build) and draws on canvas. Its cursor is mouse-only, so tap-to-read
+  values is not supported. Recharts is the fallback if tap readouts become a requirement.
+- **Caveats:** last release 1.6.32 (March 2025). The API is imperative, so a small React wrapper is needed.
+  Touch zoom is a plugin, not built in. Not yet measured on an iPhone.
+- **Status:** accepted for the spike (GC-4). No dependency added yet; adding `uplot` needs owner approval per AGENTS.md.
+  Research: `reports/Charting library and hosting choice.md`.
+
+## D15. Hosting: EU VPS with a public IP and HTTPS
+
+- **Why:** a cheap EU VPS keeps the SQLite file on a persistent disk, so the daily sync cron and the local-file
+  design work unchanged. It avoids depending on a home machine staying awake. Vercel cannot keep a SQLite file.
+- **Shape:** public IP, HTTPS through a reverse proxy (Caddy or certbot with a systemd renewal timer), a domain
+  name for the certificate and the passkey RP ID, firewall open only on 80/443 and key-only SSH, Next.js bound to
+  localhost, off-box SQLite backups with a tested restore. Passkey enrolment waits until the domain is fixed.
+- **Risks:** the passkey gate is the only barrier to the internet. Budget VPS providers offer weaker uptime and no
+  managed backups. The provider's location, company jurisdiction and data-processing terms are unconfirmed.
+- **Status:** provisional. Provider (HostHatch planned) to be confirmed. The Garmin developer agreement is still
+  unread and could still rule out this hosting for health data.
+
 ## Open questions
 
 1. Which agent layer? (D4)
-2. Hosting: home machine + Tailscale, or managed platform?
-3. Charting library: ECharts, Recharts or uPlot?
+2. ~~Hosting: home machine + Tailscale, or managed platform?~~ Provisionally resolved in D15: EU VPS with a public IP.
+3. ~~Charting library: ECharts, Recharts or uPlot?~~ Resolved in D14: uPlot for now.
+   3a. Garmin developer agreement: does it allow storing and hosting this data outside the owner's own machine? (blocks D15)
 4. Is the Personal API sufficient for body composition and FIT parsing?
 5. Which LLM provider(s), and what data-sharing policy is acceptable for health data?
 6. ~~Login method~~ Resolved in GC-7: passkey only, CLI enrollment for recovery.

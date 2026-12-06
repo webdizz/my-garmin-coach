@@ -399,3 +399,17 @@ open the entry for the area you are touching.
 - Explore is picked from the catalog with the weather indoor/outdoor preference as a soft filter (`explore.ts`, `state.ts`): if no entry within the ceiling matches, the preference is ignored.
 - A forecast older than 24 h counts as missing.
 - Thresholds are first guesses in `WEATHER_CONFIG`; temperature and rain on/off come from `weather.limits`.
+
+## GC-4: Charting library and hosting spike (decision only)
+
+**Decided:**
+
+- Charting: uPlot for now (D14). Smallest bundle; no touch tooltip or touch zoom, which the trend overview does not need. Recharts is the switch if tap readouts become a requirement.
+- Hosting: EU VPS with a public IP and HTTPS through a reverse proxy (D15). Provisional until the Garmin agreement is read.
+
+**Not done:** no `uplot` dependency added and no chart built. Both wait on owner approval.
+
+**Gotchas:**
+
+- Research notes are in `research_notes/Charting library and hosting choice/` (untracked). The report is in `reports/`.
+- Bundle sizes are from a local esbuild build, not a Next production build.
