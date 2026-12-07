@@ -1,6 +1,11 @@
-import { localDay, windowFor } from '../window';
+import { addDays as dayAddDays } from '@/db/repos/day';
+import { addDays, localDay, windowFor } from '../window';
 
 describe('windowFor', () => {
+  it('re-exports addDays from the shared day module instead of defining its own', () => {
+    expect(addDays).toBe(dayAddDays);
+  });
+
   it("windowFor at 23:30 local on a fixed date includes today's key and no day outside [from, to]", () => {
     // Local components, not an ISO string with Z, so the test holds in any TZ.
     const today = new Date(2026, 11, 5, 23, 30);

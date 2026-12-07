@@ -1,5 +1,7 @@
 /** Calendar-day helpers on `YYYY-MM-DD` strings. UTC arithmetic, so DST never shifts a day. */
 
+import { addDays as addDayKey } from '@/db/repos/day';
+
 const DAY_MS = 86_400_000;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -15,8 +17,10 @@ function toMs(day: string): number {
   return ms;
 }
 
+/** Keeps this module's RangeError contract (`Invalid day: …`); the arithmetic is the shared day.ts one. */
 export function addDays(day: string, n: number): string {
-  return new Date(toMs(day) + n * DAY_MS).toISOString().slice(0, 10);
+  toMs(day);
+  return addDayKey(day, n);
 }
 
 /** Whole days from `a` to `b` (positive when `b` is later). */
