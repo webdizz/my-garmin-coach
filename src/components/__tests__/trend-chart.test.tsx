@@ -22,7 +22,7 @@ const series = [
     ],
   },
 ];
-const format = (v: number) => `${v} ms`;
+const format = { unit: 'ms', decimals: 0 } as const;
 
 function setup(extra: Partial<Parameters<typeof TrendChart>[0]> = {}) {
   render(<TrendChart ariaLabel="HRV chart" series={series} format={format} {...extra} />);

@@ -61,7 +61,7 @@ export async function TrendsBody({
             ariaLabel={`HRV, last ${range.days} days`}
             series={[{ name: 'HRV', color: '#4cc3a1', points: hrv.days }]}
             band={hrv.band}
-            format={(v) => `${fmt(v)} ms`}
+            format={{ unit: 'ms', decimals: 0 }}
           />
         )}
         {hrv && (
@@ -92,7 +92,7 @@ export async function TrendsBody({
               key={range.key}
               ariaLabel={`VO2max, last ${range.days} days`}
               series={vo2Series}
-              format={(v) => v.toFixed(1)}
+              format={{ decimals: 1 }}
             />
             <p className="text-[12px] text-[var(--color-muted)]">
               {vo2Series.map((x) => x.name).join(' · ')}
@@ -122,7 +122,7 @@ export async function TrendsBody({
                 },
               ]}
               referenceZone={[0.8, 1.3]}
-              format={(v) => v.toFixed(2)}
+              format={{ decimals: 2 }}
             />
             <p className="text-[12px] text-[var(--color-muted)]">
               Acute 7 d ÷ chronic 28 d; shaded 0.8–1.3 is a reference range, not a baseline.
@@ -158,7 +158,7 @@ export async function TrendsBody({
             band={rhrLoad.points.flatMap((p) =>
               p.band ? [{ date: p.date, low: p.band.low, high: p.band.high }] : []
             )}
-            format={(v) => `${fmt(v)} bpm`}
+            format={{ unit: 'bpm', decimals: 0 }}
           />
         )}
         {rhrLoad.status === 'ok' && (

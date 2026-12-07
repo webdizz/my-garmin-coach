@@ -21,7 +21,15 @@ export interface TrendChartProps {
   series: TrendSeries[];
   band?: TrendBand[] | { low: number; high: number } | null;
   referenceZone?: [number, number];
-  format: (v: number) => string;
+  format: TrendFormat;
+}
+
+// Plain data, not a function: a Server Component passes this prop to the client component.
+type TrendFormat = { unit?: 'ms' | 'bpm'; decimals: 0 | 1 | 2 };
+
+function formatValue(v: number, f: TrendFormat): string {
+  const num = f.decimals === 0 ? String(Math.round(v)) : v.toFixed(f.decimals);
+  return f.unit ? `${num} ${f.unit}` : num;
 }
 
 const HEIGHT = 200;
@@ -128,7 +136,7 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
               return typeof v === 'number' ? (
                 <span key={s.name} style={{ color: s.color, marginLeft: 8 }}>
                   {series.length > 1 ? `${s.name} ` : ''}
-                  {format(v)}
+                  {formatValue(v, format)}
                 </span>
               ) : null;
             })}
