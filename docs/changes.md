@@ -3,6 +3,31 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-18: Trends screen (Recharts, real cards, range contract)
+
+**Added:**
+
+- Recharts 3.11.3 (commit 5f72b1e). `src/components/trend-chart.tsx` draws the trend panels; a touch shows the value at that point.
+- Trends cards are HRV, VO2max, training load ratio and resting HR, each with its own error state. The mock data is gone.
+
+**Changed:**
+
+- Range contract is 7D, 30D, 90D and 180D, labelled 7D, 30D, 90D and 6M. The old 1Y option (365 days) is now 6M (180 days). Unknown values fall back to 30D.
+- Training load shows the last 90 days for ranges over 90 days (`LOAD_DISPLAY_DAYS` in `src/trends/load-training-load.ts`). A 6M view does not show six months of load.
+
+**Removed:**
+
+- uPlot (commit a5f7156). `src/components/hrv-uplot-chart.tsx`, `src/trends/uplot-series.ts` and their tests went with it. The D14 decision is superseded in `docs/decisions.md`.
+
+**Measured (`next build`, gzipped first-load JS of `/trends`):**
+
+- Main: 197.5 KB (uPlot). Current branch: 287.0 KB (Recharts). About 89.5 KB more.
+- Computed from `.next` chunks, because the Turbopack build prints no First Load JS column. Not measured on an iPhone.
+
+**Gotchas:**
+
+- A worktree of main cannot reuse a symlinked `node_modules` under Turbopack; the build needs its own `npm ci`.
+
 ## GC-31: Trends series queries (schema, bucketing, HRV on seriesRepo)
 
 **Added:**

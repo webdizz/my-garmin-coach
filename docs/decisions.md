@@ -113,15 +113,21 @@ Candidates under evaluation:
 - **Later:** an LLM may be added, bounded by the rules. Not built.
 - **Status:** accepted.
 
-## D14. Charting library: uPlot (switchable later)
+## D14. Charting library: uPlot (superseded for trends by Recharts, GC-18)
 
-- **Why:** the charts are trend overviews (one year of daily values), not touch-driven exploration. uPlot is the
-  smallest option (about 23 KB gzipped, against about 123 KB for Recharts and about 171 KB for modular ECharts;
+- **Why (GC-4):** the charts were trend overviews (one year of daily values), not touch-driven exploration. uPlot was
+  the smallest option (about 23 KB gzipped, against about 123 KB for Recharts and about 171 KB for modular ECharts;
   local esbuild measurement, not a Next build) and draws on canvas. Its cursor is mouse-only, so tap-to-read
-  values is not supported. Recharts is the fallback if tap readouts become a requirement.
-- **Caveats:** last release 1.6.32 (March 2025). The API is imperative, so a small React wrapper is needed.
-  Touch zoom is a plugin, not built in. Not yet measured on an iPhone.
-- **Status:** accepted for the spike (GC-4). No dependency added yet; adding `uplot` needs owner approval per AGENTS.md.
+  values was not supported. Recharts was the fallback if tap readouts became a requirement.
+- **Superseded (GC-18):** the trends screen now needs tap-to-read values, which was the trigger D14 named for
+  Recharts. uPlot is removed; Recharts 3.11.3 is the library for the trends charts (`src/components/trend-chart.tsx`).
+  The size estimate above no longer applies to the shipped bundle; see the measurement below.
+- **Measured first-load JS of `/trends` (GC-18, `next build`, gzip):** main 197.5 KB (uPlot); current branch
+  287.0 KB (Recharts). Difference about 89.5 KB gzipped. Method: sum of the gzipped client chunks the route loads
+  (polyfill, root chunks, route chunk group and client references). The Turbopack build output prints no
+  First Load JS column, so the figure is computed from `.next`, not copied from the table. Not measured on an iPhone.
+- **Caveats (uPlot, GC-4):** last release 1.6.32 (March 2025). The API is imperative and touch zoom is a plugin.
+- **Status:** superseded for trends by GC-18 (Recharts added in commit 5f72b1e; uPlot removed in commit a5f7156).
   Research: `reports/Charting library and hosting choice.md`.
 
 ## D15. Hosting: EU VPS with a public IP and HTTPS
