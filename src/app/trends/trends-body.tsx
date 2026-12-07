@@ -6,12 +6,7 @@ import { firstParam } from '@/lib/search-params';
 import { HrvUplotChart } from '@/components/hrv-uplot-chart';
 import { ACTIVITIES, TRENDS_HEADLINES, trendsSeries } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
-import { TRENDS_RANGES } from '@/trends/ranges';
-
-/** Range from the URL (?range=7D). Unknown values fall back to 30D, as in the mockup. */
-function pickRange(raw: string | undefined) {
-  return TRENDS_RANGES.find((r) => r.label === raw?.toUpperCase()) ?? TRENDS_RANGES[1];
-}
+import { TRENDS_RANGES, pickRange } from '@/trends/ranges';
 
 /** Request-dependent part of the Trends screen: the selected range and its charts. */
 export async function TrendsBody({
@@ -33,11 +28,11 @@ export async function TrendsBody({
     <>
       <nav aria-label="Range" className="flex gap-1 rounded-lg bg-[var(--color-surface-1)] p-1">
         {TRENDS_RANGES.map((r) => {
-          const active = r.label === range.label;
+          const active = r.key === range.key;
           return (
             <Link
-              key={r.label}
-              href={`/trends?range=${r.label}`}
+              key={r.key}
+              href={`/trends?range=${r.key}`}
               aria-current={active ? 'page' : undefined}
               className={`flex-1 rounded-md py-1.5 text-center text-[13px] font-semibold ${
                 active

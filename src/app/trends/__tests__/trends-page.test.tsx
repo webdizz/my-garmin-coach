@@ -89,11 +89,19 @@ describe('Trends page', () => {
     expect(screen.getByText(/30 of 30 days with readings/)).toBeInTheDocument();
   });
 
-  it('shows coverage over 365 days when 1Y is selected', async () => {
+  it('shows coverage over 180 days when 6M is selected', async () => {
     await seed(db(), 40);
-    render(await TrendsBody({ searchParams: Promise.resolve({ range: '1y' }) }));
-    expect(screen.getByRole('img', { name: 'HRV, last 365 days' })).toBeInTheDocument();
-    expect(screen.getByText(/40 of 365 days with readings/)).toBeInTheDocument();
+    render(await TrendsBody({ searchParams: Promise.resolve({ range: '180d' }) }));
+    expect(screen.getByRole('img', { name: 'HRV, last 180 days' })).toBeInTheDocument();
+    expect(screen.getByText(/40 of 180 days with readings/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '6M' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('links each range by its key, with the 6M label for 180D', async () => {
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole('link', { name: '6M' })).toHaveAttribute('href', '/trends?range=180D');
+    expect(screen.getByRole('link', { name: '7D' })).toHaveAttribute('href', '/trends?range=7D');
+    expect(screen.queryByRole('link', { name: '1Y' })).not.toBeInTheDocument();
   });
 
   it('shows no mock HRV headline or normal-range caption', async () => {

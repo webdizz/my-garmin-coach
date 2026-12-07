@@ -14,7 +14,7 @@ describe('mock series', () => {
 
 describe('trends mock', () => {
   it('offers the four ranges in order', () => {
-    expect(TRENDS_RANGES.map((r) => r.label)).toEqual(['7D', '30D', '90D', '1Y']);
+    expect(TRENDS_RANGES.map((r) => r.label)).toEqual(['7D', '30D', '90D', '6M']);
   });
 
   it('builds one point per day in the range', () => {
