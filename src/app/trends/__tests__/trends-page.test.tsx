@@ -16,9 +16,6 @@ jest.mock('server-only', () => ({}));
 // jsdom has no Request global, so next/server cannot load here; connection() is a no-op in tests.
 jest.mock('next/server', () => ({ connection: () => Promise.resolve() }));
 jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
-jest.mock('@/components/hrv-uplot-chart', () => ({
-  HrvUplotChart: (p: { ariaLabel: string }) => <div role="img" aria-label={p.ariaLabel} />,
-}));
 const failRange = { on: false };
 jest.mock('@/db/repos/series', () => {
   const actual = jest.requireActual<typeof import('@/db/repos/series')>('@/db/repos/series');
@@ -60,6 +57,13 @@ describe('Trends page', () => {
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole('link', { name: '30D' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('img', { name: 'HRV, last 30 days' })).toBeInTheDocument();
+  });
+
+  it('renders the HRV card with a TrendChart and its touch readout', async () => {
+    await seed(db(), 30);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole('img', { name: 'HRV, last 30 days' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('trend-readout').length).toBeGreaterThan(0);
   });
 
   it('honours a valid range in the URL', async () => {

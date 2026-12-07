@@ -3,7 +3,7 @@ import { Card, Section, TONE_TEXT } from '@/components/mock-ui';
 import { LineChart, LoadChart } from '@/components/mock-charts';
 import { RangeControl } from '@/components/range-control';
 import { firstParam } from '@/lib/search-params';
-import { HrvUplotChart } from '@/components/hrv-uplot-chart';
+import { TrendChart } from '@/components/trend-chart';
 import { ACTIVITIES, TRENDS_HEADLINES, trendsSeries } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
 import { pickRange } from '@/trends/ranges';
@@ -42,10 +42,11 @@ export async function TrendsBody({
           <p className="text-[13px]">No HRV readings in this range yet</p>
         )}
         {hrv && hrv.coverage.withReadings > 0 && (
-          <HrvUplotChart
-            days={hrv.days}
-            band={hrv.band}
+          <TrendChart
             ariaLabel={`HRV, last ${range.days} days`}
+            series={[{ name: 'HRV', color: '#4cc3a1', points: hrv.days }]}
+            band={hrv.band}
+            format={(v) => `${fmt(v)} ms`}
           />
         )}
         {hrv && (
