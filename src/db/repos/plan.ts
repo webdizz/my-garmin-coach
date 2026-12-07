@@ -20,6 +20,7 @@ import {
   type SuggestionMetric,
   type WeatherForecastRow,
 } from '../schema';
+import { bucketSeries } from './bucket';
 import { addDays, assertMonday, mondayOf, parseDay } from './day';
 import { isStale, weatherOk, type WeatherLimits } from './plan-rules';
 
@@ -664,31 +665,26 @@ export function planRepo(db: Db) {
         .where(
           and(gte(activity.date, parseDay(from, 'from')), lte(activity.date, parseDay(to, 'to')))
         );
-      const weeks = new Map<
-        string,
-        { load: number; known: number; activities: number; missingLoad: number }
-      >();
+      const counts = new Map<string, { activities: number; missingLoad: number }>();
       for (const row of rows) {
         if (row.date === null) continue;
         const weekStart = mondayOf(row.date);
-        const w = weeks.get(weekStart) ?? { load: 0, known: 0, activities: 0, missingLoad: 0 };
-        w.activities += 1;
-        if (row.trainingLoad === null) {
-          w.missingLoad += 1;
-        } else {
-          w.load += row.trainingLoad;
-          w.known += 1;
-        }
-        weeks.set(weekStart, w);
+        const c = counts.get(weekStart) ?? { activities: 0, missingLoad: 0 };
+        c.activities += 1;
+        if (row.trainingLoad === null) c.missingLoad += 1;
+        counts.set(weekStart, c);
       }
-      return [...weeks.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([weekStart, w]) => ({
-          weekStart,
-          load: w.known > 0 ? w.load : null,
-          activities: w.activities,
-          missingLoad: w.missingLoad,
-        }));
+      const buckets = bucketSeries(
+        from,
+        to,
+        'week',
+        rows.map((row) => ({ date: row.date, value: row.trainingLoad })),
+        'sum'
+      );
+      return buckets.flatMap((bucket) => {
+        const c = counts.get(bucket.date);
+        return c ? [{ weekStart: bucket.date, load: bucket.value, ...c }] : [];
+      });
     },
   };
 }
