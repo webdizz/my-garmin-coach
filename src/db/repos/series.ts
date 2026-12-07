@@ -1,0 +1,97 @@
+import { and, asc, gte, lte } from 'drizzle-orm';
+import type { Db } from '../client';
+import { activity, dailyMetric, vo2maxReading } from '../schema';
+import { pickVo2Sport } from '../vo2max-sports';
+import { bucketSeries, type Grain, type Point } from './bucket';
+import { parseDay } from './day';
+
+/**
+ * Activity range read for `trainingLoad`. Selects `date`, `trainingLoad` and `startTime`
+ * so `activity_start_time_idx` (date, startTime) covers the read.
+ */
+export function activityLoadQuery(db: Db, from: string, to: string) {
+  return db
+    .select({
+      date: activity.date,
+      trainingLoad: activity.trainingLoad,
+      startTime: activity.startTime,
+    })
+    .from(activity)
+    .where(and(gte(activity.date, from), lte(activity.date, to)))
+    .orderBy(asc(activity.date), asc(activity.startTime));
+}
+
+/** Chart series for the trends screens. The caller picks the grain. */
+export function seriesRepo(db: Db) {
+  const dailyRows = (from: string, to: string) =>
+    db
+      .select({
+        date: dailyMetric.date,
+        hrvLastNight: dailyMetric.hrvLastNight,
+        restingHr: dailyMetric.restingHr,
+      })
+      .from(dailyMetric)
+      .where(and(gte(dailyMetric.date, from), lte(dailyMetric.date, to)))
+      .orderBy(asc(dailyMetric.date));
+
+  return {
+    async hrv(from: string, to: string, grain: Grain): Promise<Point[]> {
+      const rows = await dailyRows(parseDay(from, 'from'), parseDay(to, 'to'));
+      return bucketSeries(
+        from,
+        to,
+        grain,
+        rows.map((r) => ({ date: r.date, value: r.hrvLastNight })),
+        'mean'
+      );
+    },
+
+    async restingHr(from: string, to: string, grain: Grain): Promise<Point[]> {
+      const rows = await dailyRows(parseDay(from, 'from'), parseDay(to, 'to'));
+      return bucketSeries(
+        from,
+        to,
+        grain,
+        rows.map((r) => ({ date: r.date, value: r.restingHr })),
+        'mean'
+      );
+    },
+
+    async vo2max(from: string, to: string, grain: Grain): Promise<Point[]> {
+      const rows = await db
+        .select({
+          date: vo2maxReading.date,
+          vo2Max: vo2maxReading.vo2Max,
+          sport: vo2maxReading.sport,
+        })
+        .from(vo2maxReading)
+        .where(
+          and(
+            gte(vo2maxReading.date, parseDay(from, 'from')),
+            lte(vo2maxReading.date, parseDay(to, 'to'))
+          )
+        )
+        .orderBy(asc(vo2maxReading.date));
+      const sport = pickVo2Sport(rows);
+      const kept = sport === null ? [] : rows.filter((r) => r.sport === sport);
+      return bucketSeries(
+        from,
+        to,
+        grain,
+        kept.map((r) => ({ date: r.date, value: r.vo2Max })),
+        'last'
+      );
+    },
+
+    async trainingLoad(from: string, to: string, grain: Grain): Promise<Point[]> {
+      const rows = await activityLoadQuery(db, parseDay(from, 'from'), parseDay(to, 'to'));
+      return bucketSeries(
+        from,
+        to,
+        grain,
+        rows.map((r) => ({ date: r.date, value: r.trainingLoad })),
+        'sum'
+      );
+    },
+  };
+}
