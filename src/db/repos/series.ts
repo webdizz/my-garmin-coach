@@ -86,6 +86,34 @@ export function seriesRepo(db: Db) {
       );
     },
 
+    /** Every sport's VO2max series over the range. A null sport is filed under 'other'. */
+    async vo2maxBySport(from: string, to: string, grain: Grain): Promise<Record<string, Point[]>> {
+      const rows = await db
+        .select({
+          date: vo2maxReading.date,
+          vo2Max: vo2maxReading.vo2Max,
+          sport: vo2maxReading.sport,
+        })
+        .from(vo2maxReading)
+        .where(
+          and(
+            gte(vo2maxReading.date, parseDay(from, 'from')),
+            lte(vo2maxReading.date, parseDay(to, 'to'))
+          )
+        )
+        .orderBy(asc(vo2maxReading.date));
+      const groups = new Map<string, { date: string; value: number | null }[]>();
+      for (const r of rows) {
+        const key = r.sport ?? 'other';
+        const list = groups.get(key) ?? [];
+        list.push({ date: r.date, value: r.vo2Max });
+        groups.set(key, list);
+      }
+      const out: Record<string, Point[]> = {};
+      for (const [key, list] of groups) out[key] = bucketSeries(from, to, grain, list, 'last');
+      return out;
+    },
+
     async trainingLoad(from: string, to: string, grain: Grain): Promise<Point[]> {
       const fromDay = parseDay(from, 'from');
       const toDay = parseDay(to, 'to');
