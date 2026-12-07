@@ -96,8 +96,10 @@ describe('TrendChart', () => {
     expect(legend).toHaveTextContent('cycling');
   });
 
-  it('draws no legend for a single series', () => {
+  it('shows a legend naming the series for a single series', () => {
     setup();
-    expect(document.querySelector('.recharts-legend-wrapper')).toBeNull();
+    const legend = document.querySelector('.recharts-legend-wrapper');
+    expect(legend).not.toBeNull();
+    expect(legend).toHaveTextContent('HRV');
   });
 });

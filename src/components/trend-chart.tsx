@@ -94,7 +94,7 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
           <ComposedChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <XAxis dataKey="date" hide />
             <YAxis hide domain={['auto', 'auto']} />
-            {series.length > 1 && <Legend />}
+            <Legend />
             {referenceZone && (
               <ReferenceArea
                 y1={referenceZone[0]}
