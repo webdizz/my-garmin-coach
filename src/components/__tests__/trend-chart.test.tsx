@@ -1,0 +1,68 @@
+import { cloneElement, type ReactElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { TrendChart } from '../trend-chart';
+
+jest.mock('recharts', () => {
+  const actual = jest.requireActual<typeof import('recharts')>('recharts');
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: ReactElement<{ width: number }> }) =>
+      cloneElement(children, { width: 300, height: 200 } as { width: number }),
+  };
+});
+
+const series = [
+  {
+    name: 'HRV',
+    color: '#4cc3a1',
+    points: [
+      { date: '2026-01-01', value: 50 },
+      { date: '2026-01-02', value: null },
+      { date: '2026-01-03', value: 60 },
+    ],
+  },
+];
+const format = (v: number) => `${v} ms`;
+
+function setup(extra: Partial<Parameters<typeof TrendChart>[0]> = {}) {
+  render(<TrendChart ariaLabel="HRV chart" series={series} format={format} {...extra} />);
+  const box = screen.getByRole('img', { name: 'HRV chart' });
+  box.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200 }) as DOMRect;
+  return box;
+}
+
+const touch = (x: number) => ({ touches: [{ clientX: x, clientY: 10 }] });
+
+describe('TrendChart', () => {
+  it('shows the formatted value of the touched point', () => {
+    const box = setup();
+    fireEvent.touchStart(box, touch(0));
+    fireEvent.touchMove(box, touch(300));
+    expect(screen.getByTestId('trend-readout')).toHaveTextContent('60 ms');
+    expect(screen.getByTestId('trend-readout')).toHaveTextContent('2026-01-03');
+  });
+
+  it('shows no value and does not throw on a null point', () => {
+    const box = setup();
+    fireEvent.touchStart(box, touch(150));
+    expect(screen.queryByText(/ms/)).toBeNull();
+    expect(screen.getByTestId('trend-readout')).toHaveTextContent('2026-01-02');
+  });
+
+  it('keeps vertical scroll with the page', () => {
+    const box = setup();
+    expect(box.style.touchAction).toBe('pan-y');
+  });
+
+  it('renders with a band array and a reference zone', () => {
+    setup({
+      band: [
+        { date: '2026-01-01', low: 40, high: 70 },
+        { date: '2026-01-03', low: 42, high: 68 },
+      ],
+      referenceZone: [45, 65],
+    });
+    expect(screen.getByRole('img', { name: 'HRV chart' })).toBeInTheDocument();
+  });
+});
