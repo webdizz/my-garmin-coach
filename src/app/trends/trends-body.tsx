@@ -1,12 +1,16 @@
 import { connection } from 'next/server';
-import { Card, Section, TONE_TEXT } from '@/components/mock-ui';
-import { LineChart, LoadChart } from '@/components/mock-charts';
+import { Card, Section } from '@/components/mock-ui';
 import { RangeControl } from '@/components/range-control';
 import { firstParam } from '@/lib/search-params';
 import { TrendChart } from '@/components/trend-chart';
-import { ACTIVITIES, TRENDS_HEADLINES, trendsSeries } from '@/mock/screens';
+import { ACTIVITIES } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
+import { loadRestingHrSeries } from '@/trends/load-resting-hr';
+import { loadTrainingLoadSeries } from '@/trends/load-training-load';
+import { loadVo2maxSeries } from '@/trends/load-vo2max';
 import { pickRange } from '@/trends/ranges';
+
+const VO2_COLORS = ['#c4f24a', '#7cb8ff', '#fbbf24', '#fb7185'];
 
 /** Request-dependent part of the Trends screen: the selected range and its charts. */
 export async function TrendsBody({
@@ -16,11 +20,20 @@ export async function TrendsBody({
 }) {
   const { range: rawRange } = await searchParams;
   const range = pickRange(firstParam(rawRange));
-  const s = trendsSeries(range.days);
-  const h = TRENDS_HEADLINES;
   // The HRV window is "today", which must be computed per request, not at prerender time.
   await connection();
-  const hrvLoad = await loadHrvSeries(range.days);
+  const [hrvLoad, vo2Load, load, rhrLoad] = await Promise.all([
+    loadHrvSeries(range.days),
+    loadVo2maxSeries(range.days),
+    loadTrainingLoadSeries(range.days),
+    loadRestingHrSeries(range.days),
+  ]);
+  const vo2Series =
+    vo2Load.status === 'ok'
+      ? Object.entries(vo2Load.bySport)
+          .filter(([, pts]) => pts.some((p) => p.value !== null))
+          .map(([name, points], i) => ({ name, color: VO2_COLORS[i % VO2_COLORS.length], points }))
+      : [];
   const hrv = hrvLoad.status === 'ok' ? hrvLoad.series : null;
   const fmt = (v: number) => String(Math.round(v));
 
@@ -64,46 +77,87 @@ export async function TrendsBody({
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between">
-          <p className="font-semibold">VO₂max</p>
-          <span className={`text-[12px] ${TONE_TEXT[h.vo2.tone]}`}>
-            {h.vo2.value} · {h.vo2.delta}
-          </span>
-        </div>
-        <LineChart data={s.vo2} color="accent" label={`VO2max, last ${range.days} days`} />
+        <p className="font-semibold">VO₂max</p>
+        {vo2Load.status === 'error' && (
+          <p className="text-[13px]">VO₂max not available right now</p>
+        )}
+        {vo2Series.length === 0 && vo2Load.status === 'ok' && (
+          <p className="text-[13px]">No VO₂max readings in this range yet</p>
+        )}
+        {vo2Series.length > 0 && (
+          <>
+            <TrendChart
+              ariaLabel={`VO2max, last ${range.days} days`}
+              series={vo2Series}
+              format={(v) => v.toFixed(1)}
+            />
+            <p className="text-[12px] text-[var(--color-muted)]">
+              {vo2Series.map((x) => x.name).join(' · ')}
+            </p>
+          </>
+        )}
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between">
-          <p className="font-semibold">Training load</p>
-          <span className={`text-[12px] ${TONE_TEXT[h.load.tone]}`}>
-            {h.load.value} · {h.load.delta}
-          </span>
-        </div>
-        <LoadChart
-          acute={s.acute}
-          chronic={s.chronic}
-          label={`Training load, last ${range.days} days`}
-        />
-        <p className="text-[12px] text-[var(--color-muted)]">
-          <span className="text-[var(--color-accent)]">■</span> acute 7 d · chronic 28 d
-        </p>
+        <p className="font-semibold">Training load</p>
+        {load.status === 'error' && (
+          <p className="text-[13px]">Training load not available right now</p>
+        )}
+        {load.status === 'ok' && (
+          <>
+            <TrendChart
+              ariaLabel={`Training load, last ${load.displayDays} days`}
+              series={[
+                {
+                  name: 'Load ratio',
+                  color: '#c4f24a',
+                  points: load.points.map((p) => ({ date: p.date, value: p.ratio })),
+                },
+              ]}
+              referenceZone={[0.8, 1.3]}
+              format={(v) => v.toFixed(2)}
+            />
+            <p className="text-[12px] text-[var(--color-muted)]">
+              Acute 7 d ÷ chronic 28 d; shaded 0.8–1.3 is the optimal zone.
+            </p>
+            {load.noteRequired && (
+              <p className="text-[12px] text-[var(--color-muted)]">
+                Training load shows the last {load.displayDays} days.
+              </p>
+            )}
+          </>
+        )}
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between">
-          <p className="font-semibold">Resting HR</p>
-          <span className={`text-[12px] ${TONE_TEXT[h.rhr.tone]}`}>
-            {h.rhr.value} · {h.rhr.delta}
-          </span>
-        </div>
-        <LineChart
-          data={s.rhr}
-          color="warn"
-          min={46}
-          max={60}
-          label={`Resting HR, last ${range.days} days`}
-        />
+        <p className="font-semibold">Resting HR</p>
+        {rhrLoad.status === 'error' && (
+          <p className="text-[13px]">Resting HR not available right now</p>
+        )}
+        {rhrLoad.status === 'ok' && rhrLoad.coverage.withReadings === 0 && (
+          <p className="text-[13px]">No resting HR readings in this range yet</p>
+        )}
+        {rhrLoad.status === 'ok' && rhrLoad.coverage.withReadings > 0 && (
+          <TrendChart
+            ariaLabel={`Resting HR, last ${range.days} days`}
+            series={[
+              {
+                name: 'Resting HR',
+                color: '#fbbf24',
+                points: rhrLoad.points.map((p) => ({ date: p.date, value: p.value })),
+              },
+            ]}
+            band={rhrLoad.points.flatMap((p) =>
+              p.band ? [{ date: p.date, low: p.band.low, high: p.band.high }] : []
+            )}
+            format={(v) => `${fmt(v)} bpm`}
+          />
+        )}
+        {rhrLoad.status === 'ok' && (
+          <p className="text-[12px] text-[var(--color-muted)]">
+            {rhrLoad.coverage.withReadings} of {rhrLoad.coverage.days} days with resting HR readings
+          </p>
+        )}
       </Card>
 
       <Section title="Activities">

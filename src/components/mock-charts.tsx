@@ -59,48 +59,6 @@ export function LineChart({
   );
 }
 
-/** Acute 7 d bars with a chronic 28 d line on a shared 0–100 scale. */
-export function LoadChart({
-  acute,
-  chronic,
-  label,
-}: {
-  acute: readonly number[];
-  chronic: readonly number[];
-  label: string;
-}) {
-  const bars = barGeometry(acute);
-  const line = bars
-    .slice(0, chronic.length)
-    .map((b, i) => {
-      const cy = CHART_H - 6 - (Math.min(chronic[i], 100) / 100) * (CHART_H - 12);
-      return `${i ? 'L' : 'M'}${(b.x + b.width / 2).toFixed(1)} ${cy.toFixed(1)}`;
-    })
-    .join(' ');
-  return (
-    <svg
-      viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-      role="img"
-      aria-label={label}
-      className="h-[120px] w-full"
-    >
-      {bars.map((b, i) => (
-        <rect
-          key={i}
-          x={b.x}
-          y={b.y}
-          width={b.width}
-          height={b.height}
-          rx="1"
-          fill={COLORS.accent}
-          opacity=".55"
-        />
-      ))}
-      <path d={line} fill="none" stroke={COLORS.muted} strokeWidth="2" />
-    </svg>
-  );
-}
-
 /** Server-rendered SVG bar chart for 0–100 load or minutes. */
 export function BarChart({
   values,

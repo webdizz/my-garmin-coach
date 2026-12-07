@@ -3,27 +3,7 @@
  * Hard-coded to match docs/mockup/index.html. Nothing here comes from Garmin or the database. The screen
  * shows a "Sample data" note. GC-12 and the sync job replace these with real API responses.
  */
-import { series } from './series';
-
 export type Tone = 'ok' | 'warn' | 'bad' | 'accent' | 'neutral';
-
-export const TRENDS_HEADLINES = {
-  vo2: { value: '52', delta: '▲ 1.0', tone: 'ok' },
-  load: { value: 'ratio 1.12', delta: 'productive', tone: 'accent' },
-  rhr: { value: '54 bpm', delta: '▲ 2', tone: 'warn' },
-} as const satisfies Record<string, { value: string; delta: string; tone: Tone }>;
-
-/** Chart series for a range. Same seeds as the mockup, so the shapes match. */
-export function trendsSeries(days: number) {
-  const ac = series(days, 60, 30, 12, 5);
-  const ch = series(days, 55, 6, 4, 9);
-  return {
-    vo2: series(days, 51, 0.8, 1.1, 7),
-    rhr: series(days, 52, 4, 2, 11),
-    acute: ac,
-    chronic: ch,
-  };
-}
 
 export const ACTIVITIES = [
   { icon: '🏃', name: 'Easy run', when: 'Tue · 8.2 km · 5:48/km', stats: 'avg 141 bpm · load 62' },

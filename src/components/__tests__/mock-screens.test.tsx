@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { render, screen } from '@testing-library/react';
-import { BarChart, LineChart, LoadChart } from '../mock-charts';
+import { BarChart, LineChart } from '../mock-charts';
 import { Card, SampleNote, ScreenHeader, Section, Tag, TONE_TEXT } from '../mock-ui';
 
 describe('mock chart components', () => {
@@ -15,11 +15,6 @@ describe('mock chart components', () => {
     );
     expect(screen.getByRole('img', { name: 'Week' })).toBeInTheDocument();
     expect(screen.getByText('Tue')).toBeInTheDocument();
-  });
-
-  it('renders the training load chart', () => {
-    render(<LoadChart acute={[10, 60]} chronic={[20, 40, 50]} label="Load" />);
-    expect(screen.getByRole('img', { name: 'Load' })).toBeInTheDocument();
   });
 });
 
