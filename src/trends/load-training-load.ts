@@ -51,5 +51,5 @@ export async function loadTrainingLoadSeries(
     date,
     ratio: trainingLoad(activities, asOf).ratio,
   }));
-  return { status: 'ok', points, displayDays, noteRequired: days > LOAD_DISPLAY_DAYS };
+  return { status: 'ok', points, displayDays, noteRequired: days >= LOAD_DISPLAY_DAYS };
 }

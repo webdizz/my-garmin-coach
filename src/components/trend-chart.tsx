@@ -4,6 +4,7 @@ import { useState, type TouchEvent } from 'react';
 import {
   Area,
   ComposedChart,
+  Legend,
   Line,
   ReferenceArea,
   ResponsiveContainer,
@@ -45,20 +46,30 @@ function buildRows(series: TrendSeries[], band: TrendChartProps['band']): Row[] 
   });
 }
 
+/** The date of the row under the touch, or '' when there is no touch or no rows. */
+function dateAtTouch(e: TouchEvent<HTMLDivElement>, rows: Row[]): string {
+  const t = [...Array.from(e.touches)].at(0);
+  if (!t || rows.length === 0) return '';
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = rect.width > 0 ? (t.clientX - rect.left) / rect.width : 0;
+  const idx = Math.round(Math.min(1, Math.max(0, ratio)) * (rows.length - 1));
+  return String(rows.at(idx)?.date ?? '');
+}
+
 export function TrendChart({ ariaLabel, series, band, referenceZone, format }: TrendChartProps) {
   const rows = buildRows(series, band);
-  const [active, setActive] = useState<number | null>(null);
+  const [activeDate, setActiveDate] = useState<string | null>(null);
 
   const pick = (e: TouchEvent<HTMLDivElement>) => {
-    const t = [...Array.from(e.touches)].at(0);
-    if (!t || rows.length === 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = rect.width > 0 ? (t.clientX - rect.left) / rect.width : 0;
-    const idx = Math.round(Math.min(1, Math.max(0, ratio)) * (rows.length - 1));
-    setActive(idx);
+    setActiveDate(dateAtTouch(e, rows));
   };
 
-  const row = active === null ? null : rows.at(active);
+  const clear = () => {
+    setActiveDate(null);
+  };
+
+  const row =
+    activeDate === null ? null : (rows.find((r) => String(r.date) === activeDate) ?? null);
 
   return (
     <div>
@@ -68,11 +79,14 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
         style={{ touchAction: 'pan-y' }}
         onTouchStart={pick}
         onTouchMove={pick}
+        onTouchEnd={clear}
+        onTouchCancel={clear}
       >
         <ResponsiveContainer width="100%" height={HEIGHT}>
           <ComposedChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <XAxis dataKey="date" hide />
             <YAxis hide domain={['auto', 'auto']} />
+            {series.length > 1 && <Legend />}
             {referenceZone && (
               <ReferenceArea
                 y1={referenceZone[0]}

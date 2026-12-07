@@ -33,6 +33,7 @@ function setup(extra: Partial<Parameters<typeof TrendChart>[0]> = {}) {
 }
 
 const touch = (x: number) => ({ touches: [{ clientX: x, clientY: 10 }] });
+const SHADE = 'rgba(76,195,161,0.15)';
 
 describe('TrendChart', () => {
   it('shows the formatted value of the touched point', () => {
@@ -55,7 +56,20 @@ describe('TrendChart', () => {
     expect(box.style.touchAction).toBe('pan-y');
   });
 
-  it('renders with a band array and a reference zone', () => {
+  it('clears the readout when the touch ends', () => {
+    const box = setup();
+    fireEvent.touchStart(box, touch(300));
+    expect(screen.getByTestId('trend-readout')).toHaveTextContent('2026-01-03');
+    fireEvent.touchEnd(box);
+    expect(screen.getByTestId('trend-readout')).toBeEmptyDOMElement();
+  });
+
+  it('draws no shaded fill without a band or a reference zone', () => {
+    setup();
+    expect(document.querySelectorAll(`[fill="${SHADE}"]`)).toHaveLength(0);
+  });
+
+  it('draws the band and the reference zone as shaded fills', () => {
     setup({
       band: [
         { date: '2026-01-01', low: 40, high: 70 },
@@ -63,6 +77,27 @@ describe('TrendChart', () => {
       ],
       referenceZone: [45, 65],
     });
-    expect(screen.getByRole('img', { name: 'HRV chart' })).toBeInTheDocument();
+    expect(document.querySelectorAll(`[fill="${SHADE}"]`)).toHaveLength(2);
+  });
+
+  it('names each series in a legend when there is more than one', () => {
+    render(
+      <TrendChart
+        ariaLabel="Two sports"
+        series={[
+          { name: 'running', color: '#c4f24a', points: [{ date: '2026-01-01', value: 52 }] },
+          { name: 'cycling', color: '#7cb8ff', points: [{ date: '2026-01-01', value: 48 }] },
+        ]}
+        format={format}
+      />
+    );
+    const legend = document.querySelector('.recharts-legend-wrapper');
+    expect(legend).toHaveTextContent('running');
+    expect(legend).toHaveTextContent('cycling');
+  });
+
+  it('draws no legend for a single series', () => {
+    setup();
+    expect(document.querySelector('.recharts-legend-wrapper')).toBeNull();
   });
 });

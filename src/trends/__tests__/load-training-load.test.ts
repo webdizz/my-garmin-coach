@@ -3,6 +3,7 @@ import { createTestDb } from '@/db/testing';
 import { activityRepo } from '@/db/repos/activity';
 import { trainingLoad } from '@/metrics/load';
 import { loadTrainingLoadSeries, LOAD_DISPLAY_DAYS } from '../load-training-load';
+import { addDays } from '../window';
 
 jest.mock('server-only', () => ({}));
 
@@ -72,6 +73,31 @@ describe('loadTrainingLoadSeries', () => {
     expect(result.noteRequired).toBe(true);
     expect(result.points[0].date).toBe('2026-09-28');
     expect(result.points[result.points.length - 1].date).toBe('2026-12-28');
+  });
+
+  it('asks for the span note on exactly 90 days', async () => {
+    const result = await loadTrainingLoadSeries(90, NOW);
+    if (result.status !== 'ok') throw new Error('expected ok');
+    expect(result.displayDays).toBe(90);
+    expect(result.noteRequired).toBe(true);
+  });
+
+  it('reads each weekly ratio as of the last in-range day of its Monday bucket', async () => {
+    const TO = '2026-12-30';
+    const acts: { id: string; date: string; load: number }[] = [];
+    for (let i = 0; i < 75; i++) {
+      acts.push({ id: `w${i}`, date: addDays('2026-08-01', i * 2), load: 40 + (i % 7) * 10 });
+    }
+    await seed(acts);
+    const result = await loadTrainingLoadSeries(180, NOW);
+    if (result.status !== 'ok') throw new Error('expected ok');
+    const activities = acts.map((a) => ({ date: a.date, load: a.load }));
+    expect(result.points.some((p) => p.ratio !== null)).toBe(true);
+    for (const p of result.points) {
+      const end = addDays(p.date, 6);
+      const asOf = end > TO ? TO : end;
+      expect(p.ratio).toBe(trainingLoad(activities, asOf).ratio);
+    }
   });
 
   it('returns the error name only when the read fails', async () => {

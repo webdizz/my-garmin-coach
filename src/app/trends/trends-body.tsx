@@ -35,6 +35,7 @@ export async function TrendsBody({
           .map(([name, points], i) => ({ name, color: VO2_COLORS[i % VO2_COLORS.length], points }))
       : [];
   const hrv = hrvLoad.status === 'ok' ? hrvLoad.series : null;
+  const loadHasRatio = load.status === 'ok' && load.points.some((p) => p.ratio !== null);
   const fmt = (v: number) => String(Math.round(v));
 
   return (
@@ -56,6 +57,7 @@ export async function TrendsBody({
         )}
         {hrv && hrv.coverage.withReadings > 0 && (
           <TrendChart
+            key={range.key}
             ariaLabel={`HRV, last ${range.days} days`}
             series={[{ name: 'HRV', color: '#4cc3a1', points: hrv.days }]}
             band={hrv.band}
@@ -87,6 +89,7 @@ export async function TrendsBody({
         {vo2Series.length > 0 && (
           <>
             <TrendChart
+              key={range.key}
               ariaLabel={`VO2max, last ${range.days} days`}
               series={vo2Series}
               format={(v) => v.toFixed(1)}
@@ -103,9 +106,13 @@ export async function TrendsBody({
         {load.status === 'error' && (
           <p className="text-[13px]">Training load not available right now</p>
         )}
-        {load.status === 'ok' && (
+        {load.status === 'ok' && !loadHasRatio && (
+          <p className="text-[13px]">Not enough training history yet</p>
+        )}
+        {load.status === 'ok' && loadHasRatio && (
           <>
             <TrendChart
+              key={range.key}
               ariaLabel={`Training load, last ${load.displayDays} days`}
               series={[
                 {
@@ -118,14 +125,14 @@ export async function TrendsBody({
               format={(v) => v.toFixed(2)}
             />
             <p className="text-[12px] text-[var(--color-muted)]">
-              Acute 7 d ÷ chronic 28 d; shaded 0.8–1.3 is the optimal zone.
+              Acute 7 d ÷ chronic 28 d; shaded 0.8–1.3 is a reference range, not a baseline.
             </p>
-            {load.noteRequired && (
-              <p className="text-[12px] text-[var(--color-muted)]">
-                Training load shows the last {load.displayDays} days.
-              </p>
-            )}
           </>
+        )}
+        {load.status === 'ok' && load.noteRequired && (
+          <p className="text-[12px] text-[var(--color-muted)]">
+            Training load shows the last {load.displayDays} days.
+          </p>
         )}
       </Card>
 
@@ -139,6 +146,7 @@ export async function TrendsBody({
         )}
         {rhrLoad.status === 'ok' && rhrLoad.coverage.withReadings > 0 && (
           <TrendChart
+            key={range.key}
             ariaLabel={`Resting HR, last ${range.days} days`}
             series={[
               {

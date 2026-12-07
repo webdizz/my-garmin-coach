@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createTestDb } from '@/db/testing';
 import type { Db } from '@/db/client';
 import { vo2maxReading } from '@/db/schema';
 import { activityRepo } from '@/db/repos/activity';
 import { dailyMetricRepo } from '@/db/repos/daily-metrics';
+import { trainingLoad } from '@/metrics/load';
 import { addDays, localDay } from '@/trends/window';
 import TrendsPage from '../page';
 import { TrendsBody } from '../trends-body';
@@ -20,6 +21,8 @@ jest.mock('next/server', () => ({ connection: () => Promise.resolve() }));
 jest.mock('@/db', () => ({ getDb: () => Promise.resolve(dbRef.db) }));
 const failRange = { on: false };
 const failLoad = { on: false };
+const failVo2 = { on: false };
+const failRhr = { on: false };
 jest.mock('@/db/repos/series', () => {
   const actual = jest.requireActual<typeof import('@/db/repos/series')>('@/db/repos/series');
   return {
@@ -37,6 +40,41 @@ jest.mock('@/db/repos/series', () => {
   };
 });
 
+jest.mock('@/trends/load-vo2max', () => {
+  const actual = jest.requireActual<typeof import('@/trends/load-vo2max')>('@/trends/load-vo2max');
+  return {
+    ...actual,
+    loadVo2maxSeries: (...args: Parameters<typeof actual.loadVo2maxSeries>) =>
+      failVo2.on
+        ? Promise.resolve({ status: 'error' } as Awaited<
+            ReturnType<typeof actual.loadVo2maxSeries>
+          >)
+        : actual.loadVo2maxSeries(...args),
+  };
+});
+jest.mock('@/trends/load-resting-hr', () => {
+  const actual = jest.requireActual<typeof import('@/trends/load-resting-hr')>(
+    '@/trends/load-resting-hr'
+  );
+  return {
+    ...actual,
+    loadRestingHrSeries: (...args: Parameters<typeof actual.loadRestingHrSeries>) =>
+      failRhr.on
+        ? Promise.resolve({ status: 'error' } as Awaited<
+            ReturnType<typeof actual.loadRestingHrSeries>
+          >)
+        : actual.loadRestingHrSeries(...args),
+  };
+});
+
+/** Touches the rightmost (most recent) point of the named chart and returns its readout. */
+function touchLast(name: string): HTMLElement {
+  const box = screen.getByRole('img', { name });
+  box.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+  fireEvent.touchStart(box, { touches: [{ clientX: 300, clientY: 10 }] });
+  return within(box.parentElement as HTMLElement).getByTestId('trend-readout');
+}
+
 /** Synthetic HRV rows for the last `count` local days, ending today. */
 async function seed(db: Db, count: number) {
   const today = localDay(new Date());
@@ -50,6 +88,8 @@ beforeEach(async () => {
   dbRef.db = await createTestDb();
   failRange.on = false;
   failLoad.on = false;
+  failVo2.on = false;
+  failRhr.on = false;
 });
 
 describe('Trends page', () => {
@@ -69,7 +109,9 @@ describe('Trends page', () => {
     await seed(db(), 30);
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole('img', { name: 'HRV, last 30 days' })).toBeInTheDocument();
-    expect(screen.getAllByTestId('trend-readout').length).toBeGreaterThan(0);
+    const readout = touchLast('HRV, last 30 days');
+    expect(readout).toHaveTextContent(localDay(new Date()));
+    expect(readout).toHaveTextContent('50 ms');
   });
 
   it('honours a valid range in the URL', async () => {
@@ -172,6 +214,42 @@ describe('Trends page', () => {
     expect(screen.getByText('Resting HR')).toBeInTheDocument();
   });
 
+  it('shows the empty text for VO2max and resting HR when no readings exist', async () => {
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('No VO₂max readings in this range yet')).toBeInTheDocument();
+    expect(screen.getByText('No resting HR readings in this range yet')).toBeInTheDocument();
+  });
+
+  it('shows the error text for VO2max and resting HR and keeps the other cards', async () => {
+    failVo2.on = true;
+    failRhr.on = true;
+    await seed(db(), 30);
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('VO₂max not available right now')).toBeInTheDocument();
+    expect(screen.getByText('Resting HR not available right now')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'HRV, last 30 days' })).toBeInTheDocument();
+    expect(screen.getByText('Training load')).toBeInTheDocument();
+  });
+
+  it('shows the not-enough-history text and no load chart under 14 days of history', async () => {
+    const today = localDay(new Date());
+    await activityRepo(db()).upsert('new', {
+      date: today,
+      startTime: `${today}T07:00:00`,
+      trainingLoad: 60,
+    });
+    render(await TrendsBody({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('Not enough training history yet')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: 'Training load, last 30 days' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('notes that the load chart shows 90 days on 90D', async () => {
+    render(await TrendsBody({ searchParams: Promise.resolve({ range: '90D' }) }));
+    expect(screen.getByText(/Training load shows the last 90 days/)).toBeInTheDocument();
+  });
+
   it('renders 6M over a 120-day fixture without error', async () => {
     await seed(db(), 120);
     render(await TrendsBody({ searchParams: Promise.resolve({ range: '180D' }) }));
@@ -199,10 +277,12 @@ describe('Trends page', () => {
 
   it('draws VO2max, load and resting HR charts from stored rows and names the sports', async () => {
     const today = localDay(new Date());
+    const seededLoads: { date: string; load: number }[] = [];
     for (let i = 0; i < 30; i++) {
       const date = addDays(today, -i);
       await dailyMetricRepo(db()).upsert(date, { restingHr: 52 + (i % 3) });
       await activityRepo(db()).upsert(`a${i}`, { date, trainingLoad: 60 + i });
+      seededLoads.push({ date, load: 60 + i });
     }
     await db()
       .insert(vo2maxReading)
@@ -214,6 +294,22 @@ describe('Trends page', () => {
     expect(screen.getByRole('img', { name: 'VO2max, last 30 days' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Training load, last 30 days' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Resting HR, last 30 days' })).toBeInTheDocument();
-    expect(screen.getByText(/running/)).toBeInTheDocument();
+    expect(screen.getByText('cycling · running')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Acute 7 d ÷ chronic 28 d; shaded 0.8–1.3 is a reference range, not a baseline.'
+      )
+    ).toBeInTheDocument();
+
+    const vo2 = touchLast('VO2max, last 30 days');
+    expect(vo2).toHaveTextContent(today);
+    expect(vo2).toHaveTextContent('running 52.0');
+    expect(touchLast('Resting HR, last 30 days')).toHaveTextContent('52 bpm');
+
+    const ratio = trainingLoad(seededLoads, today).ratio;
+    expect(ratio).not.toBeNull();
+    expect(touchLast('Training load, last 30 days')).toHaveTextContent(
+      (ratio as number).toFixed(2)
+    );
   });
 });
