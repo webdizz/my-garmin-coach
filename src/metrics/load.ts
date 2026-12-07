@@ -2,7 +2,7 @@ import { daysBetween, lastDays } from './dates';
 import type { ActivityLoad, Evidence, LoadBand, LoadResult } from './types';
 
 const ACUTE_DAYS = 7;
-const CHRONIC_DAYS = 28;
+export const CHRONIC_DAYS = 28;
 const MIN_HISTORY_DAYS = 14;
 
 export function loadBand(ratio: number): LoadBand {
