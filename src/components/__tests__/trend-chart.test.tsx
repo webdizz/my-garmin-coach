@@ -47,7 +47,7 @@ describe('TrendChart', () => {
   it('shows no value and does not throw on a null point', () => {
     const box = setup();
     fireEvent.touchStart(box, touch(150));
-    expect(screen.queryByText(/ms/)).toBeNull();
+    expect(screen.getByTestId('trend-readout')).not.toHaveTextContent('ms');
     expect(screen.getByTestId('trend-readout')).toHaveTextContent('2026-01-02');
   });
 
@@ -96,10 +96,23 @@ describe('TrendChart', () => {
     expect(legend).toHaveTextContent('cycling');
   });
 
-  it('shows a legend naming the series for a single series', () => {
+  it('draws no legend for a single series, since the card title already names it', () => {
     setup();
-    const legend = document.querySelector('.recharts-legend-wrapper');
-    expect(legend).not.toBeNull();
-    expect(legend).toHaveTextContent('HRV');
+    expect(document.querySelector('.recharts-legend-wrapper')).toBeNull();
+  });
+
+  const axisTexts = () =>
+    Array.from(document.querySelectorAll('.recharts-wrapper text')).map((t) => t.textContent);
+
+  it('labels the x axis with month and day, not the raw ISO date', () => {
+    setup();
+    const texts = axisTexts();
+    expect(texts.filter((t) => /^[A-Z][a-z]{2} \d{1,2}$/.test(t)).length).toBeGreaterThan(0);
+    expect(texts.some((t) => /\d{4}-\d{2}-\d{2}/.test(t))).toBe(false);
+  });
+
+  it('labels the y axis with the unit', () => {
+    setup();
+    expect(axisTexts().filter((t) => /^\d+ ms$/.test(t)).length).toBeGreaterThan(0);
   });
 });

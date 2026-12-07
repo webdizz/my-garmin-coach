@@ -33,7 +33,16 @@ function formatValue(v: number, f: TrendFormat): string {
 }
 
 const HEIGHT = 200;
+// Recharts takes literal colours, not CSS variables; these mirror design-tokens.css.
 const AXIS_TEXT = '#e8eef3';
+const AXIS_LINE = '#232d37';
+const AXIS_FONT = '12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+// Month and day only; the year is redundant within a trend range.
+function formatDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 type Row = Record<string, number | string | null | [number, number]>;
 
@@ -92,9 +101,22 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
       >
         <ResponsiveContainer width="100%" height={HEIGHT}>
           <ComposedChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-            <XAxis dataKey="date" hide />
-            <YAxis hide domain={['auto', 'auto']} />
-            <Legend />
+            <XAxis
+              dataKey="date"
+              tickFormatter={formatDay}
+              // About five date labels across the chart, whatever the range length.
+              interval={Math.max(0, Math.floor(rows.length / 5) - 1)}
+              tick={{ fill: AXIS_TEXT, fontSize: 12, fontFamily: AXIS_FONT }}
+              stroke={AXIS_LINE}
+            />
+            <YAxis
+              width={56}
+              domain={['auto', 'auto']}
+              tickFormatter={(v: number) => formatValue(v, format)}
+              tick={{ fill: AXIS_TEXT, fontSize: 12, fontFamily: AXIS_FONT }}
+              stroke={AXIS_LINE}
+            />
+            {series.length > 1 && <Legend />}
             {referenceZone && (
               <ReferenceArea
                 y1={referenceZone[0]}
