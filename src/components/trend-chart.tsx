@@ -89,7 +89,8 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
     activeDate === null ? null : (rows.find((r) => String(r.date) === activeDate) ?? null);
 
   return (
-    <div>
+    // Bleed to the card edge: the card pads its content by 16px (p-4), so the chart gets that back.
+    <div className="-mx-4">
       <div
         role="img"
         aria-label={ariaLabel}
@@ -106,6 +107,7 @@ export function TrendChart({ ariaLabel, series, band, referenceZone, format }: T
               tickFormatter={formatDay}
               // About five date labels across the chart, whatever the range length.
               interval={Math.max(0, Math.floor(rows.length / 5) - 1)}
+              padding={{ left: 20, right: 20 }}
               tick={{ fill: AXIS_TEXT, fontSize: 12, fontFamily: AXIS_FONT }}
               stroke={AXIS_LINE}
             />
