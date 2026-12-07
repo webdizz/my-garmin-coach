@@ -3,6 +3,41 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-31: Trends series queries (schema, bucketing, HRV on seriesRepo)
+
+**Added:**
+
+- `src/db/repos/series.ts` `seriesRepo(db)`: one typed query per trends panel (`hrv`, training load, VO2max and the rest), each returning a series for a date range. Grain comes from `TRENDS_RANGES` (`src/trends/ranges.ts`): `grainFor(days)` gives `day` for 30 days or fewer and `week` above that, so 7D and 30D are daily and 90D and 1Y are weekly.
+- Shared bucketing (`src/db/repos/bucket.ts`):
+  - A bucket with no data is `null`, never `0`. A gap must not read as zero load or zero HRV.
+  - VO2max uses the last value in the range. It prefers the running sport and falls back to the generic VO2max reading. There is no all-sport fallback, so a cycling-only reading does not stand in for running VO2max.
+  - Weeks run Monday to Sunday and are keyed by their Monday. Partial weeks at both ends of the range are kept.
+- `src/trends/hrv-series.ts` and `src/trends/load-hrv.ts` read `seriesRepo.hrv` instead of the old `buildHrvSeries` path, which is retired.
+  - At 90D and 1Y the HRV panel plots weekly means, one point per Monday-keyed week.
+  - The old gap-fill is retired. Gaps stay `null`.
+  - The band (the 28-day range) is computed from the 28-day daily read, not from the weekly points.
+- `src/trends/uplot-series.ts`: adapter from a series to uPlot data. The chart is unchanged, so the adapter has a parity test and its own test but no production consumer yet.
+- Migration `0008_sparkling_monster_badoon.sql` adds `activity_start_time_idx` on `activity(date, startTime)`, declared in `src/db/schema.ts`. `activity_date_idx` is kept.
+  - Migration ordering was checked: `getDb()` runs migrations before the sync scheduler starts, so the index build cannot race a scheduled sync write.
+  - Not measured: build time on a large `activity` table, and whether a manual sync that starts during the build hits SQLITE_BUSY.
+
+**Not done:**
+
+- `addDays` was not re-exported from a shared module. Task 8 was skipped. `addDays` stays local in `src/trends/window.ts` and `src/metrics/dates.ts`. This is a follow-up, not finished work.
+
+**Follow-ups:**
+
+- Today keeps its own resting-HR gap-fill copy in `src/today/state.ts` (around lines 109-112). It should move to the shared bucketing rules in a later change.
+- `activity_date_idx` is kept. Check whether the new index makes it redundant before dropping it.
+- The D14 status line is stale. It was not updated in this change.
+- Training load is capped at 90D. Activity history beyond one year is unverified (`docs/garmin-api.md`).
+- The VO2max sport is chosen per requested range, so the 7D view can differ from Today's 400-day choice.
+
+**Gotchas:**
+
+- A `null` bucket is a gap, not a zero. Any new panel must keep that rule, or it will plot false lows.
+- The weekly HRV point at 90D and 1Y is a new rule. Its chart reading has not been checked on real data.
+
 ## GC-41: Plan screen is read-only; pick today's option (Phase C)
 
 **Added:**
