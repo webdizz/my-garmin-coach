@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Db } from '../db/client';
 import { vo2maxRepo } from '../db/repos/daily-metrics';
+import { pickVo2Sport } from '@/db/vo2max-sports';
 import { computeMetrics } from '../metrics';
 import { loadMetricInputs } from '../metrics/load-inputs';
 import type { Baseline, MetricsResult, ReadinessResult, Signal } from '../metrics/types';
@@ -13,8 +14,6 @@ const VO2_LOOKBACK_DAYS = 400;
 const VO2_TREND_DAYS = 30;
 const RHR_CHART_DAYS = 30;
 const BASELINE_DAYS = 7;
-/** Preferred VO₂max sport key, then the generic one. Garmin's per-sport keys are not all stored. */
-const VO2_SPORTS = ['running', 'generic'] as const;
 
 export type Greeting = 'Good morning' | 'Good afternoon' | 'Good evening';
 
@@ -65,7 +64,7 @@ function vo2Tile(
   rows: { date: string; sport: string | null; vo2Max: number | null }[],
   asOf: string
 ): TodayState['tiles']['vo2max'] {
-  const sport = VO2_SPORTS.find((s) => rows.some((r) => r.sport === s));
+  const sport = pickVo2Sport(rows);
   const pool = sport ? rows.filter((r) => r.sport === sport) : rows;
   const latest = [...pool].reverse().find((r) => r.vo2Max !== null);
   const cutoff = addDays(asOf, -VO2_TREND_DAYS);
