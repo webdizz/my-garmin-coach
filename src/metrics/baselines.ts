@@ -42,6 +42,20 @@ export function baseline(
   };
 }
 
+export interface RestingHrBand {
+  low: number;
+  high: number;
+  n: number;
+}
+
+/** Min-max of the 7 days before `asOf` (`asOf` excluded); `null` under 4 readings. */
+export function restingHrBand(series: DailyPoint[], asOf: string): RestingHrBand | null {
+  const pts = pointsOn(series, lastDays(addDays(asOf, -1), 7));
+  if (pts.length < 4) return null;
+  const values = pts.map((p) => p.value);
+  return { low: Math.min(...values), high: Math.max(...values), n: pts.length };
+}
+
 export interface Deviation {
   absolute: number;
   /** Percent of the baseline. `null` when the baseline is 0. */

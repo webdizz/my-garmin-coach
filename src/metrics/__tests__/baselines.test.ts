@@ -1,4 +1,4 @@
-import { baseline, deviation, trend } from '../baselines';
+import { baseline, deviation, restingHrBand, trend } from '../baselines';
 import { series } from '../testing';
 
 describe('baseline', () => {
@@ -72,5 +72,25 @@ describe('trend', () => {
     expect(
       trend(series('2026-05-15', [1, 2, null, null, null, null, null]), '2026-05-21', 7, 0.1)
     ).toBeNull();
+  });
+});
+
+describe('restingHrBand', () => {
+  it('returns null with 3 readings and the min-max with 4', () => {
+    const three = series('2026-05-14', [50, 54, 52, null, null, null, null]);
+    expect(restingHrBand(three, '2026-05-21')).toBeNull();
+    const four = series('2026-05-14', [50, 54, 52, 58, null, null, null]);
+    expect(restingHrBand(four, '2026-05-21')).toEqual({ low: 50, high: 58, n: 4 });
+  });
+
+  it('excludes asOf and days before the 7-day window', () => {
+    const s = series('2026-05-13', [99, 50, 54, 52, 58, 51, 53, 55, 1]);
+    expect(restingHrBand(s, '2026-05-21')).toEqual({ low: 50, high: 58, n: 7 });
+  });
+
+  it('uses its own window per date', () => {
+    const s = series('2026-05-01', [60, 61, 62, 63, 64, 65, 66, 50, 51, 52, 53, 54, 55, 56]);
+    expect(restingHrBand(s, '2026-05-08')).toEqual({ low: 60, high: 66, n: 7 });
+    expect(restingHrBand(s, '2026-05-15')).toEqual({ low: 50, high: 56, n: 7 });
   });
 });
