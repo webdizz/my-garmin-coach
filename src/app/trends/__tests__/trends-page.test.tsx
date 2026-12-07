@@ -20,18 +20,16 @@ jest.mock('@/components/hrv-uplot-chart', () => ({
   HrvUplotChart: (p: { ariaLabel: string }) => <div role="img" aria-label={p.ariaLabel} />,
 }));
 const failRange = { on: false };
-jest.mock('@/db/repos/daily-metrics', () => {
-  const actual = jest.requireActual<typeof import('@/db/repos/daily-metrics')>(
-    '@/db/repos/daily-metrics'
-  );
+jest.mock('@/db/repos/series', () => {
+  const actual = jest.requireActual<typeof import('@/db/repos/series')>('@/db/repos/series');
   return {
     ...actual,
-    dailyMetricRepo: (db: Db) => {
-      const repo = actual.dailyMetricRepo(db);
+    seriesRepo: (db: Db) => {
+      const repo = actual.seriesRepo(db);
       return {
         ...repo,
-        range: (from: string, to: string) =>
-          failRange.on ? Promise.reject(new Error('boom')) : repo.range(from, to),
+        hrv: (...args: Parameters<typeof repo.hrv>) =>
+          failRange.on ? Promise.reject(new Error('boom')) : repo.hrv(...args),
       };
     },
   };
