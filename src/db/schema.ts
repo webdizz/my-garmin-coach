@@ -199,6 +199,7 @@ export const activity = sqliteTable(
   (t) => [
     uniqueIndex('activity_garmin_id_uq').on(t.garminId),
     index('activity_date_idx').on(t.date),
+    index('activity_start_time_idx').on(t.date, t.startTime),
   ]
 );
 

@@ -1,0 +1,1 @@
+CREATE INDEX `activity_start_time_idx` ON `activity` (`date`,`startTime`);
