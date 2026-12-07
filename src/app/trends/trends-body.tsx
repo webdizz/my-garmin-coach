@@ -1,12 +1,12 @@
-import Link from 'next/link';
 import { connection } from 'next/server';
 import { Card, Section, TONE_TEXT } from '@/components/mock-ui';
 import { LineChart, LoadChart } from '@/components/mock-charts';
+import { RangeControl } from '@/components/range-control';
 import { firstParam } from '@/lib/search-params';
 import { HrvUplotChart } from '@/components/hrv-uplot-chart';
 import { ACTIVITIES, TRENDS_HEADLINES, trendsSeries } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
-import { TRENDS_RANGES, pickRange } from '@/trends/ranges';
+import { pickRange } from '@/trends/ranges';
 
 /** Request-dependent part of the Trends screen: the selected range and its charts. */
 export async function TrendsBody({
@@ -26,25 +26,7 @@ export async function TrendsBody({
 
   return (
     <>
-      <nav aria-label="Range" className="flex gap-1 rounded-lg bg-[var(--color-surface-1)] p-1">
-        {TRENDS_RANGES.map((r) => {
-          const active = r.key === range.key;
-          return (
-            <Link
-              key={r.key}
-              href={`/trends?range=${r.key}`}
-              aria-current={active ? 'page' : undefined}
-              className={`flex-1 rounded-md py-1.5 text-center text-[13px] font-semibold ${
-                active
-                  ? 'bg-[var(--color-surface-2)] text-[var(--color-accent)]'
-                  : 'text-[var(--color-muted)]'
-              }`}
-            >
-              {r.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <RangeControl active={range.key} />
 
       <Card>
         <div className="flex items-center justify-between">
