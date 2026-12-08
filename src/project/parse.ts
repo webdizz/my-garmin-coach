@@ -74,12 +74,13 @@ const londonHour = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
-/** A usable reading: finite positive grams at a finite epoch-ms time, else null. */
+/** A usable reading: finite positive grams at an epoch-ms time a JS Date can represent, else null. */
 function weighReading(item: unknown): { at: number; grams: number } | null {
   const r = asObject(item);
   const at = num(r?.timestampGMT);
   const grams = num(r?.weight);
-  return at !== null && grams !== null && grams > 0 ? { at, grams } : null;
+  if (at === null || grams === null || grams <= 0) return null;
+  return Number.isFinite(new Date(at).getTime()) ? { at, grams } : null;
 }
 
 function isBeforeMorningCutoff(at: number): boolean {

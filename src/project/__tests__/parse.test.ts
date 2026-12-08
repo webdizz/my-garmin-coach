@@ -300,6 +300,31 @@ describe('parseMorningWeight (GC-50)', () => {
     ).toBe(80000);
   });
 
+  it('drops a finite timestamp outside the JS Date range without throwing', () => {
+    expect(() =>
+      parseMorningWeight({
+        allWeightMetrics: [
+          { timestampGMT: 1e17, weight: 80000 },
+          { timestampGMT: winter0830, weight: 81200 },
+        ],
+      })
+    ).not.toThrow();
+    expect(
+      parseMorningWeight({
+        allWeightMetrics: [
+          { timestampGMT: 1e17, weight: 80000 },
+          { timestampGMT: winter0830, weight: 81200 },
+        ],
+      })
+    ).toBe(81200);
+  });
+
+  it('returns null when the only reading has an out-of-range timestamp', () => {
+    expect(
+      parseMorningWeight({ allWeightMetrics: [{ timestampGMT: 1e17, weight: 80000 }] })
+    ).toBeNull();
+  });
+
   it('skips readings with a non-finite or non-positive weight or a bad timestamp', () => {
     expect(
       parseMorningWeight({
