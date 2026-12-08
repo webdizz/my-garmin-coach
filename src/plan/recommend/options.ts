@@ -223,6 +223,7 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
       ? []
       : input.library
           .filter((t) => levelRank(t.intensity) <= levelRank(ceiling.max))
+          .filter((t) => !(ceiling.impactFlush && t.family === 'run'))
           .map((t) => ({ template: t, durationS: clampDuration(t.medianDurationS, ceiling) }))
           .sort((a, b) => rankCompare(a, b, ctx));
 

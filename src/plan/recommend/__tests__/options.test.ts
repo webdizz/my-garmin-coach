@@ -19,6 +19,7 @@ const ceil = (max: Ceiling['max'], over: Partial<Ceiling> = {}): Ceiling => ({
   causes: [],
   reasons: [],
   alert: false,
+  impactFlush: false,
   ...over,
 });
 

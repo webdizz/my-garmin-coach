@@ -79,6 +79,7 @@ const ceil = (max: Ceiling['max'] = 'hard'): Ceiling => ({
   causes: [],
   reasons: [],
   alert: false,
+  impactFlush: false,
 });
 const EXPLORE: ExploreEntry = {
   key: 'mobility-flow',

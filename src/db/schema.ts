@@ -188,6 +188,8 @@ export const activity = sqliteTable(
     teAnaerobic: real(),
     /** Garmin `trainingEffectLabel`, e.g. AEROBIC_BASE. Nullable: older payloads may lack it. */
     teLabel: text(),
+    /** Average running cadence, steps per minute. Null for non-run activities. */
+    avgRunCadence: real(),
     trainingLoad: real(),
     /** Garmin returns fractional seconds (e.g. 55.059), so zone times are real. */
     hrZone1S: real(),

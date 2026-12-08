@@ -25,6 +25,7 @@ const todayState: TodayOptionsState = {
       { metric: 'readiness', from: '2030-03-05', to: '2030-03-05', value: 42, unit: 'score', n: 7 },
     ],
     alert: false,
+    impactFlush: false,
   },
   note: 'Informational only.',
   options: [

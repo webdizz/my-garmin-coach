@@ -186,6 +186,7 @@ describe('parseActivity', () => {
         teAnaerobic: 0.4,
         teLabel: 'AEROBIC_BASE',
         trainingLoad: 120,
+        avgRunCadence: null,
         hrZone1S: 100,
         hrZone2S: 800,
         hrZone3S: 1000,
@@ -235,5 +236,17 @@ describe('boundary inputs', () => {
     expect(
       parseActivity({ activityId: 5, activityType: { typeKey: '' } })?.values.typeKey
     ).toBeNull();
+  });
+});
+
+describe('parseActivity avgRunCadence (GC-48)', () => {
+  it('reads the list payload cadence in steps per minute', () => {
+    expect(
+      parseActivity({ activityId: 3, averageRunningCadenceInStepsPerMinute: 158.4 })?.values
+        .avgRunCadence
+    ).toBe(158.4);
+  });
+  it('is null when the field is absent', () => {
+    expect(parseActivity({ activityId: 4 })?.values.avgRunCadence).toBeNull();
   });
 });

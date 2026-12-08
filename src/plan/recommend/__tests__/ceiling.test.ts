@@ -1,4 +1,4 @@
-import { CEILING_CONFIG, ceilingFor, type CeilingInput } from '../ceiling';
+import { CEILING_CONFIG, ceilingFor, type CeilingInput, type RecentSession } from '../ceiling';
 import { INFORMATIONAL_NOTE } from '@/metrics/signals';
 import type { LoadResult, ReadinessResult, Signal } from '@/metrics/types';
 
@@ -211,5 +211,60 @@ describe('ceilingFor duration cap and minimum', () => {
       base({ readiness: ready('take it easy'), recent: [{ date: ASOF, intensity: 'hard' }] })
     );
     for (const r of c.reasons) expect(Number.isFinite(r.value)).toBe(true);
+  });
+});
+
+describe('ceilingFor impact streak (GC-48)', () => {
+  const run = (date: string, cadence: number | null = 150): RecentSession => ({
+    date,
+    intensity: 'easy',
+    cadence,
+    kind: 'run',
+  });
+  it('three consecutive impact days flush the ceiling to easy', () => {
+    const c = ceilingFor(
+      base({
+        recent: [run('2030-03-10'), run('2030-03-09'), run('2030-03-08')],
+      })
+    );
+    expect(c.max).toBe('easy');
+    expect(c.impactFlush).toBe(true);
+    expect(c.causes).toContain('3 consecutive impact days');
+  });
+  it('two impact days do not flush', () => {
+    const c = ceilingFor(base({ recent: [run('2030-03-10'), run('2030-03-09')] }));
+    expect(c.impactFlush).toBe(false);
+    expect(c.causes).not.toContain('3 consecutive impact days');
+  });
+  it('a gap in the streak resets it', () => {
+    const c = ceilingFor(
+      base({ recent: [run('2030-03-10'), run('2030-03-09'), run('2030-03-07')] })
+    );
+    expect(c.impactFlush).toBe(false);
+  });
+  it('cadence at or below 145 spm is not an impact day', () => {
+    const c = ceilingFor(
+      base({
+        recent: [run('2030-03-10', 145), run('2030-03-09', 145), run('2030-03-08', 145)],
+      })
+    );
+    expect(c.impactFlush).toBe(false);
+  });
+  it('a run without cadence data is not an impact day', () => {
+    const c = ceilingFor(
+      base({
+        recent: [run('2030-03-10', null), run('2030-03-09'), run('2030-03-08')],
+      })
+    );
+    expect(c.impactFlush).toBe(false);
+  });
+  it('the flush never raises a lower ceiling', () => {
+    const c = ceilingFor(
+      base({
+        readiness: ready('rest'),
+        recent: [run('2030-03-10'), run('2030-03-09'), run('2030-03-08')],
+      })
+    );
+    expect(c.max).toBe('rest');
   });
 });

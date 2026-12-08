@@ -71,6 +71,13 @@
       "when": 1796687042404,
       "tag": "0009_lonely_thena",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796722079340,
+      "tag": "0010_known_scream",
+      "breakpoints": true
     }
   ]
 }

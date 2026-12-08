@@ -123,6 +123,7 @@ export interface ActivityPatch {
   teAnaerobic: number | null;
   teLabel: string | null;
   trainingLoad: number | null;
+  avgRunCadence: number | null;
   hrZone1S: number | null;
   hrZone2S: number | null;
   hrZone3S: number | null;
@@ -156,6 +157,7 @@ export function parseActivity(
       teAnaerobic: num(a.anaerobicTrainingEffect),
       teLabel: str(a.trainingEffectLabel),
       trainingLoad: num(a.activityTrainingLoad),
+      avgRunCadence: num(a.averageRunningCadenceInStepsPerMinute),
       hrZone1S: num(a.hrTimeInZone_1),
       hrZone2S: num(a.hrTimeInZone_2),
       hrZone3S: num(a.hrTimeInZone_3),

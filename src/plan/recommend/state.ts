@@ -133,6 +133,8 @@ export async function getTodayOptions(
       : [
           {
             date: a.date,
+            cadence: a.avgRunCadence,
+            kind: sportFamily(a.typeKey) === 'run' ? 'run' : 'other',
             intensity: classifyIntensity({
               zones: {
                 z1: a.hrZone1S,

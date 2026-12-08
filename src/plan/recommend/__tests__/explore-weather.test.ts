@@ -12,6 +12,7 @@ const ceil = (max: Ceiling['max']): Ceiling => ({
   causes: [],
   reasons: [],
   alert: false,
+  impactFlush: false,
 });
 const WET = {
   date: TODAY,

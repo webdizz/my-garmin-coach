@@ -22,6 +22,7 @@ function row(over: Partial<ActivityRow>): ActivityRow {
     teAnaerobic: 0.2,
     teLabel: 'AEROBIC_BASE',
     trainingLoad: 90,
+    avgRunCadence: null,
     hrZone1S: null,
     hrZone2S: null,
     hrZone3S: null,

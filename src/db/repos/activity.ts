@@ -13,6 +13,7 @@ function numericOnly(values: ActivityValues): Record<string, number | null | und
     teAerobic: values.teAerobic,
     teAnaerobic: values.teAnaerobic,
     trainingLoad: values.trainingLoad,
+    avgRunCadence: values.avgRunCadence,
     hrZone1S: values.hrZone1S,
     hrZone2S: values.hrZone2S,
     hrZone3S: values.hrZone3S,

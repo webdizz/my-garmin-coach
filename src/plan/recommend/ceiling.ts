@@ -1,5 +1,5 @@
 import { INFORMATIONAL_NOTE } from '@/metrics/signals';
-import { daysBetween } from '@/metrics/dates';
+import { addDays, daysBetween } from '@/metrics/dates';
 import type { Evidence, LoadResult, ReadinessResult, Signal } from '@/metrics/types';
 import type { Intensity } from '../library/classify';
 
@@ -12,6 +12,10 @@ export const CEILING_CONFIG = {
   hardEasyDays: 1,
   /** A hard session 2 days ago (48 h in whole local days) caps intensity at moderate. */
   hardModerateDays: 2,
+  /** A run averaging more than this cadence (spm) is an impact day. */
+  impactCadenceSpm: 145,
+  /** This many consecutive impact days flush the ceiling to easy. */
+  impactStreakDays: 3,
   /** Easy/rest duration cap when the user has no easy history yet. */
   defaultEasyDurationS: 45 * 60,
   clinicianHint: 'If this continues past a week, talk to a clinician.',
@@ -25,6 +29,10 @@ const RANK: Readonly<Record<Level, number>> = { rest: 0, easy: 1, moderate: 2, h
 export interface RecentSession {
   date: string;
   intensity: Intensity | null;
+  /** Average running cadence in steps per minute. `null` when unknown or not a run. */
+  cadence?: number | null;
+  /** Activity family. Only `run` counts toward the impact streak. */
+  kind?: 'run' | 'other';
 }
 
 export interface CeilingInput {
@@ -47,6 +55,8 @@ export interface Ceiling {
   /** Set when an alert signal is active: the informational note plus a clinician hint. */
   note?: string;
   alert: boolean;
+  /** Set when the impact streak flushed the ceiling. Running templates must be suppressed. */
+  impactFlush: boolean;
 }
 
 function ev(
@@ -151,14 +161,46 @@ export function ceilingFor(input: CeilingInput): Ceiling {
     );
   }
 
+  const impactFlush = impactStreak(input.recent, asOf) >= CEILING_CONFIG.impactStreakDays;
+  if (impactFlush) {
+    max = lower(max, 'easy');
+    causes.push(`${CEILING_CONFIG.impactStreakDays} consecutive impact days`);
+  }
+
   let maxDurationS: number | null = null;
   if (max === 'rest' || max === 'easy') {
     maxDurationS = input.medianEasyDurationS ?? CEILING_CONFIG.defaultEasyDurationS;
   }
 
-  const result: Ceiling = { max, maxDurationS, causes, reasons, alert };
+  const result: Ceiling = { max, maxDurationS, causes, reasons, alert, impactFlush };
   if (alert) result.note = `${INFORMATIONAL_NOTE} ${CEILING_CONFIG.clinicianHint}`;
   return result;
+}
+
+/**
+ * Consecutive impact days (runs above the cadence threshold) ending today or yesterday.
+ * A missing day breaks the streak. Sessions without cadence never count.
+ */
+function impactStreak(recent: RecentSession[], asOf: string): number {
+  const impactDays = new Set(
+    recent
+      .filter(
+        (r) =>
+          r.kind === 'run' &&
+          r.cadence !== null &&
+          r.cadence !== undefined &&
+          r.cadence > CEILING_CONFIG.impactCadenceSpm
+      )
+      .map((r) => r.date)
+  );
+  let streak = 0;
+  let day = asOf;
+  if (!impactDays.has(day)) day = addDays(day, -1);
+  while (impactDays.has(day)) {
+    streak += 1;
+    day = addDays(day, -1);
+  }
+  return streak;
 }
 
 /** Numeric rank of a level, for comparisons elsewhere in the recommend module. */
