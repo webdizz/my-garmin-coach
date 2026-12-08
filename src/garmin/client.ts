@@ -210,7 +210,9 @@ export function createGarminClient(options: GarminClientOptions): GarminClient {
       return get<HeartRateZones[]>('/biometric-service/heartRateZones/v2');
     },
     async weightRange(from, to) {
-      return get<WeightRange>(`/weight-service/weight/range/${formatDay(from)}/${formatDay(to)}`);
+      return get<WeightRange>(
+        `/weight-service/weight/range/${formatDay(from)}/${formatDay(to)}?includeAll=true`
+      );
     },
     async bodyBatteryRange(from, to) {
       return get<BodyBatteryDay[]>(

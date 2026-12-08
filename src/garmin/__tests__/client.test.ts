@@ -212,6 +212,19 @@ describe('createGarminClient endpoints', () => {
     ]);
   });
 
+  it('weightRange requests includeAll=true', async () => {
+    const { fetch, calls } = fakeFetch({
+      [TOKEN_PATH]: () => new Response('jwt'),
+      '/weight-service': () => json({ dailyWeightSummaries: [] }),
+    });
+    const client = createGarminClient({ apiKey: 'k', fetch });
+
+    await client.weightRange(new Date(2026, 0, 1), new Date(2026, 0, 7));
+
+    const url = calls.find((c) => !c.url.endsWith(TOKEN_PATH))?.url ?? '';
+    expect(url).toContain('/weight-service/weight/range/2026-01-01/2026-01-07?includeAll=true');
+  });
+
   it('rejects invalid dates before any network call', async () => {
     const { fetch, calls } = fakeFetch(routes());
     const client = createGarminClient({ apiKey: 'k', fetch });

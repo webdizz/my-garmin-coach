@@ -86,6 +86,8 @@ export interface WeightRange {
       muscleMass: number | null;
       sourceType: string;
     };
+    /** Every reading of the day, not just the latest. Empty unless `includeAll=true`. */
+    allWeightMetrics?: { timestampGMT: number; calendarDate: string; weight: number }[];
   }[];
 }
 
