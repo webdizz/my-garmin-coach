@@ -362,6 +362,22 @@ The `components` keys and their sub-fields vary by day. Treat every component ke
 - Activity history depth beyond 1 year.
 - FIT SDK needed to parse swim and activity files.
 
+## Running dynamics and weight spike (GC-47, 2026-12-08)
+
+Field names and units only. No health values recorded.
+
+- **Cadence:** `GET /activity-service/activity/{id}` → `summaryDTO.averageRunCadence` and `summaryDTO.maxRunCadence` (number, steps per minute). Per-split values are in `splitSummaries[i].averageRunCadence` and `maxRunCadence`. The first split can read implausibly low (partial lap), so filter it out before averaging.
+- **Vertical oscillation:** `summaryDTO.verticalOscillation` (number, centimetres, confirmed by the user 2026-12-08). Per-split value at `splitSummaries[i].verticalOscillation`, same unit.
+- **Splits endpoint:** `GET /activity-service/activity/{id}/splits` returns 404. Use `splitSummaries` from the activity detail instead.
+- **Activity timezone:** `timeZoneUnitDTO.timeZone` (IANA string).
+- **Weight:** `GET /weight-service/weight/range/{from}/{to}`. `latestWeight.timestampGMT` is the reading time (number). `allWeightMetrics` was empty for every day in both a 14-day and a 90-day window (0 days with readings). Cause (swagger, GC-47): `GET /weight-service/weight/range/{startDate}/{endDate}` takes an `includeAll` query flag, default `false`, which returns only the latest entry per day. So `allWeightMetrics` is empty by default. Confirmed: `?includeAll=true` returns per-reading entries in `allWeightMetrics` (78 of 90 days had readings). Each entry has `timestampGMT`, `calendarDate`, `weight`, `bmi`, `bodyFat`, `weightDelta`. A second endpoint, `GET /weight-service/weight/all/{startDate}/{endDate}` (max 364 days), returns a `DateWeightDTO` list: `date` (epoch ms), `calendarDate`, `weight` (kg per swagger, not grams as noted above), `bmi`, `bodyFat`, and related fields. **Unit (resolved, GC-47):** `weight` is in grams. All 80 readings in a 90-day window were grams-scale (>1000). The swagger text saying kg does not match the live payload, so trust the payload.
+
+**Morning rule (resolved, GC-47):** 78 days, 76 with one reading and 2 with two. Reading hours (Europe/London): mostly 08:00–09:59 (64 of 80), a few later (12:00–18:00, 5 readings). Earliest-per-day hour matches that. Rule: morning weight = earliest `timestampGMT` of the day converted to Europe/London, when that hour is before 12:00. If none is before 12:00, the day has no morning weight. Use `timestampGMT`, not `calendarDate`, to derive the hour.
+
+- **Sleep alignment:** `GET /sleep-service/sleep/dailySleep?date=` has a `sleepAlignment` object. Fields: `status`, `optimalSleepWindowStartMins`/`EndMins`/`MidpointMins`, `lastSleepMidpointMins`, `sleepNeedBaselineMins`. `status` values seen over 30 days: `ALIGNED`, `BEHIND`. No late-side enum value was seen, so an 'Atrás' label is not confirmed by the API. It is probably a UI string, not a payload value.
+
+Still open after GC-47: `sleepAlignment.status` may have values beyond `ALIGNED`/`BEHIND` in a longer window. Vertical oscillation unit: cm (confirmed by the user).
+
 ## Unit check (GC-29, 2026-11-28)
 
 Checked against stored responses (values not recorded):
