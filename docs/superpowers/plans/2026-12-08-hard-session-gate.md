@@ -1,6 +1,6 @@
 # GC-49 Hard-Session Spacing and Reset Day Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Cap intensity at `moderate` when yesterday was an impact day, and make the 3-day hard spacing an explicit config value.
 
@@ -42,7 +42,7 @@
   - `function impactDays(recent: RecentSession[]): Set<string>` (module-private, used by `impactStreak` and the reset rule).
   - `ceilingFor` returns, when the rule applies, `causes` containing `'impact day yesterday'` and a `reasons` entry `ev('impact_cadence', yesterday, yesterday, cadence, 'spm', 1)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add to `src/plan/recommend/__tests__/ceiling.test.ts`:
 
@@ -119,29 +119,29 @@ describe('CEILING_CONFIG hard spacing', () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npx jest src/plan/recommend/__tests__/ceiling.test.ts`
 Expected: FAIL. The reset-day cases return `hard` (no rule yet), and `hardSpacingDays` is undefined.
 
-- [ ] **Step 3: Implement in `src/plan/recommend/ceiling.ts`**
+- [x] **Step 3: Implement in `src/plan/recommend/ceiling.ts`**
 
 - Add `hardSpacingDays: 3` to `CEILING_CONFIG` with a doc comment: a hard session at least this many days ago is needed before `hard`.
 - Extract `impactDays(recent): Set<string>` from the set-building code in `impactStreak`. `impactStreak` uses it unchanged in behaviour.
 - In `ceilingFor`, after the impact-flush block, add the reset rule: if `impactDays(input.recent)` has `addDays(asOf, -1)`, then `max = lower(max, 'moderate')`, push cause `'impact day yesterday'`, and push `ev('impact_cadence', yesterday, yesterday, cadence, 'spm', 1)` where `cadence` is that day's cadence (take the max cadence among that day's qualifying runs).
 - Use `CEILING_CONFIG.hardSpacingDays` in place of the implicit `hardModerateDays + 1` window. Keep the existing 0-1 / 2-day split behaviour exactly as today.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `npx jest src/plan/recommend/__tests__/ceiling.test.ts`
 Expected: PASS, all tests including the pre-existing ones.
 
-- [ ] **Step 5: Run the full gate**
+- [x] **Step 5: Run the full gate**
 
 Run: `npm run verify`
 Expected: exit 0. Report the result verbatim.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/plan/recommend/ceiling.ts src/plan/recommend/__tests__/ceiling.test.ts
