@@ -82,7 +82,7 @@ export async function getTodayOptions(
 
   const settings = settingsRepo(db);
   const [
-    { input, activityRows: recentRows },
+    { input, metricRows, activityRows: recentRows },
     libraryRows,
     slots,
     weatherRows,
@@ -160,6 +160,7 @@ export async function getTodayOptions(
     load: metrics.load,
     recent: recentSessions,
     medianEasyDurationS: median(easyDurations),
+    morningWeights: metricRows.map((r) => ({ date: r.date, value: r.morningWeightG })),
   });
 
   const historyFrom = addDays(asOf, -(EXPLORE_HISTORY_DAYS - 1));
