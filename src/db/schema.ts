@@ -301,6 +301,69 @@ export const weatherDay = sqliteTable('weather_day', {
   fetchedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
+/**
+ * Coach (GC-32). Threads are free, not tied to a plan week: `updatedAt` drives "current" vs "past".
+ * Messages are provider-neutral. `toolCalls` and `citedMetrics` are JSON text. Foreign keys cascade.
+ * `coach_message_fts` is a hand-written FTS5 table (see the migration); the message repo keeps it in sync.
+ */
+export const COACH_ROLES = ['user', 'assistant', 'tool', 'system'] as const;
+export const ATTACHMENT_KINDS = ['summary', 'metrics', 'full_thread'] as const;
+export const MEMORY_SOURCES = ['user', 'auto'] as const;
+
+export const coachThread = sqliteTable(
+  'coach_thread',
+  {
+    id: id(),
+    title: text().notNull().default(''),
+    summary: text(),
+    summaryTokens: integer().notNull().default(0),
+    createdAt: nowMs(),
+    updatedAt: nowMs(),
+  },
+  (t) => [index('coach_thread_updated_idx').on(t.updatedAt)]
+);
+
+export const coachMessage = sqliteTable(
+  'coach_message',
+  {
+    id: id(),
+    threadId: text({ length: 26 })
+      .notNull()
+      .references(() => coachThread.id, { onDelete: 'cascade' }),
+    role: text({ enum: COACH_ROLES }).notNull(),
+    content: text().notNull(),
+    tokenCount: integer().notNull().default(0),
+    toolCalls: text({ mode: 'json' }).$type<unknown>(),
+    citedMetrics: text({ mode: 'json' }).$type<SuggestionMetric[]>(),
+    createdAt: nowMs(),
+  },
+  (t) => [index('coach_message_thread_created_idx').on(t.threadId, t.createdAt)]
+);
+
+/** Attached to the next message only. The app layer enforces that rule (GC-12 and later). */
+export const messageAttachment = sqliteTable(
+  'message_attachment',
+  {
+    id: id(),
+    messageId: text({ length: 26 })
+      .notNull()
+      .references(() => coachMessage.id, { onDelete: 'cascade' }),
+    kind: text({ enum: ATTACHMENT_KINDS }).notNull(),
+    sourceThreadId: text({ length: 26 }).references(() => coachThread.id, { onDelete: 'cascade' }),
+    tokenEstimate: integer().notNull().default(0),
+  },
+  (t) => [index('message_attachment_message_idx').on(t.messageId)]
+);
+
+export const coachMemory = sqliteTable('coach_memory', {
+  id: id(),
+  fact: text().notNull(),
+  source: text({ enum: MEMORY_SOURCES }).notNull(),
+  pinned: integer({ mode: 'boolean' }).notNull().default(false),
+  createdAt: nowMs(),
+  updatedAt: nowMs(),
+});
+
 export type RawJsonRow = typeof rawJson.$inferSelect;
 export type SyncRunRow = typeof syncRun.$inferSelect;
 export type SettingRow = typeof settings.$inferSelect;
@@ -318,5 +381,9 @@ export type PlanSlotRow = typeof planSlot.$inferSelect;
 export type PlanSuggestionRow = typeof planSuggestion.$inferSelect;
 export type WeatherForecastRow = typeof weatherForecast.$inferSelect;
 export type WeatherDayRow = typeof weatherDay.$inferSelect;
+export type CoachThreadRow = typeof coachThread.$inferSelect;
+export type CoachMessageRow = typeof coachMessage.$inferSelect;
+export type MessageAttachmentRow = typeof messageAttachment.$inferSelect;
+export type CoachMemoryRow = typeof coachMemory.$inferSelect;
 
 export * from './auth-schema';

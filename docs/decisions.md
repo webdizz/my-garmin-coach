@@ -61,12 +61,13 @@ Candidates under evaluation:
   5 min. Banners for Garmin key expiring (≤ 14 days) and expired.
 - **Status (GC-7, implemented):** passkey only (Face ID), no password. Better Auth + `@better-auth/passkey` on Drizzle. Recovery and new devices use a CLI-minted one-time enrollment link (`npm run auth:enroll`). Superseded text follows: passkey + password fallback is the proposed method, to be confirmed.
 
-## D8. Coach uses one thread per plan week
+## D8. Coach threads are flexible, not tied to a plan week
 
-- **Why:** keeps token use bounded and gives a natural review point. Older weeks collapse to a summary
-  the coach carries forward. Full history is not replayed.
-- **Rules:** new thread on Monday. The Monday summary opens the thread and covers the previous week's review
-  and the proposed plan. There is no separate Sunday review thread.
+- **Why:** a week key was a convenience, not a need. Threads stay free-form so the user can start one for any question.
+  Older context collapses to a summary the coach carries forward. Full history is not replayed.
+- **Rules:** no week key on `coach_thread`. The Weeks and This/Last week segments are date-range queries over
+  message activity. The Monday summary is an optional thread the user or a job starts, not a forced rollover.
+  Supersedes the earlier one-thread-per-plan-week rule (GC-32).
 - **Status:** accepted.
 
 ## D9. Questions go to the current week's thread

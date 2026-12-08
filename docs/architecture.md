@@ -62,15 +62,17 @@ Built so far: database foundation (GC-6) and the Garmin client (GC-8). The rest 
 - Dates are `Date` objects read as local calendar days; methods are `async` and return typed responses.
 - Requests are restricted to `https://personal.connectapi.garmin.com` over HTTPS. Errors carry status and path only, never the body (health data) or key.
 
-## Coach data model (planned)
+## Coach data model (GC-32, schema in place)
 
-- `coach_thread`: one row per plan week (`week_start`, `status`, `summary`, `summary_tokens`).
-- `coach_message`: belongs to one thread. Stores role, content and token count.
-- `coach_memory`: short facts with `source` (`user` | `auto`) and an editable flag.
+- `coach_thread`: free-form thread (`title`, `summary`, `summaryTokens`, `createdAt`, `updatedAt`). No week key.
+- `coach_message`: belongs to one thread. Role is provider-neutral (`user` | `assistant` | `tool` | `system`), with `toolCalls` and `citedMetrics` as JSON. Content may be empty only on a tool-calling `assistant` or `tool` turn.
+- `message_attachment`: links a message to a past thread (`sourceThreadId`) as `summary`, `metrics` or `full_thread`.
+- `coach_memory`: short facts with `source` (`user` | `auto`) and `pinned`.
+- `coach_message_fts`: FTS5 index over message content, written by `coachMessageRepo.append` in the same transaction. `coachThreadRepo.remove` deletes its FTS rows first, since the FTS table has no FK.
 - Context builder assembles, per message: system rules, profile, memory facts, current plan, last 14 days
-  of metrics (compact), previous week summary, and this week's messages. It reports the token total.
-- Attachments (past week as summary, full thread or metrics) are added to the next message only.
-- Search runs over `coach_message` (see open question 11).
+  of metrics (compact), recent thread summaries, and the current thread's messages. It reports the token total.
+- Attachments (a past thread as summary, full thread or metrics) are added to the next message only.
+- Search runs over `coach_message_fts` (FTS5, decided in GC-32). Embeddings are a later option.
 
 ## Principles
 

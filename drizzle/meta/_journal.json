@@ -64,6 +64,13 @@
       "when": 1796640330365,
       "tag": "0008_sparkling_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796687042404,
+      "tag": "0009_lonely_thena",
+      "breakpoints": true
     }
   ]
 }

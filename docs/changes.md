@@ -3,6 +3,24 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-32: Coach schema (threads, messages, FTS, memory, attachments)
+
+**Added:**
+
+- Tables `coach_thread`, `coach_message`, `message_attachment`, `coach_memory` (migration `0009`) and the FTS5 table `coach_message_fts`.
+- Repos `coachThreadRepo`, `coachMessageRepo` (incl. `search`), `coachAttachmentRepo`, `coachMemoryRepo` in `src/db/repos/coach-*.ts`.
+
+**Changed:**
+
+- Threads are free-form, not one per plan week. D8 is rewritten in `docs/decisions.md`.
+
+**Gotchas:**
+
+- The FTS table is hand-written in the migration. It has no FK, so `coachThreadRepo.remove` deletes FTS rows first, in the same transaction.
+- `coachMessageRepo.append` writes the FTS row in the same transaction as the message. Direct SQL writes skip the index.
+- `search` quotes each term, so FTS syntax in user input is treated as literal text.
+- Synthetic data only. No real messages or health data in tests.
+
 ## GC-18: Trends screen (Recharts, real cards, range contract)
 
 **Added:**
