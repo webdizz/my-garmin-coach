@@ -10,8 +10,8 @@ import type { Intensity } from '../library/classify';
 export const CEILING_CONFIG = {
   /** A hard session on today or yesterday (whole local days, 0 or 1) caps intensity at easy. */
   hardEasyDays: 1,
-  /** A hard session 2 days ago (48 h in whole local days) caps intensity at moderate. */
-  hardModerateDays: 2,
+  /** Hard is allowed only when the latest hard session is at least this many days ago. */
+  hardSpacingDays: 3,
   /** A run averaging more than this cadence (spm) is an impact day. */
   impactCadenceSpm: 145,
   /** This many consecutive impact days flush the ceiling to easy. */
@@ -150,7 +150,7 @@ export function ceilingFor(input: CeilingInput): Ceiling {
   const hardDays = input.recent
     .filter((r) => r.intensity === 'hard')
     .map((r) => ({ date: r.date, ago: daysBetween(r.date, asOf) }))
-    .filter((r) => r.ago >= 0 && r.ago <= CEILING_CONFIG.hardModerateDays);
+    .filter((r) => r.ago >= 0 && r.ago < CEILING_CONFIG.hardSpacingDays);
   if (hardDays.length > 0) {
     const latest = hardDays.reduce((a, b) => (a.ago <= b.ago ? a : b));
     const within24h = latest.ago <= CEILING_CONFIG.hardEasyDays;
@@ -165,6 +165,14 @@ export function ceilingFor(input: CeilingInput): Ceiling {
   if (impactFlush) {
     max = lower(max, 'easy');
     causes.push(`${CEILING_CONFIG.impactStreakDays} consecutive impact days`);
+  }
+
+  const yesterday = addDays(asOf, -1);
+  const impactYesterday = impactCadence(input.recent, yesterday);
+  if (impactYesterday !== null) {
+    max = lower(max, 'moderate');
+    causes.push('impact day yesterday');
+    reasons.push(ev('impact_cadence', yesterday, yesterday, impactYesterday, 'spm', 1));
   }
 
   let maxDurationS: number | null = null;
@@ -182,17 +190,7 @@ export function ceilingFor(input: CeilingInput): Ceiling {
  * A missing day breaks the streak. Sessions without cadence never count.
  */
 function impactStreak(recent: RecentSession[], asOf: string): number {
-  const impactDays = new Set(
-    recent
-      .filter(
-        (r) =>
-          r.kind === 'run' &&
-          r.cadence !== null &&
-          r.cadence !== undefined &&
-          r.cadence > CEILING_CONFIG.impactCadenceSpm
-      )
-      .map((r) => r.date)
-  );
+  const impactDays = new Set(impactCadenceByDay(recent).keys());
   let streak = 0;
   let day = asOf;
   if (!impactDays.has(day)) day = addDays(day, -1);
@@ -201,6 +199,22 @@ function impactStreak(recent: RecentSession[], asOf: string): number {
     day = addDays(day, -1);
   }
   return streak;
+}
+
+/** Highest qualifying impact cadence on `date`, or `null` when that day is not an impact day. */
+function impactCadence(recent: RecentSession[], date: string): number | null {
+  return impactCadenceByDay(recent).get(date) ?? null;
+}
+
+/** Per day, the highest cadence of a run above the impact threshold. Sessions without cadence never count. */
+function impactCadenceByDay(recent: RecentSession[]): Map<string, number> {
+  const byDay = new Map<string, number>();
+  for (const r of recent) {
+    if (r.kind !== 'run' || r.cadence === null || r.cadence === undefined) continue;
+    if (r.cadence <= CEILING_CONFIG.impactCadenceSpm) continue;
+    byDay.set(r.date, Math.max(byDay.get(r.date) ?? 0, r.cadence));
+  }
+  return byDay;
 }
 
 /** Numeric rank of a level, for comparisons elsewhere in the recommend module. */
