@@ -129,6 +129,27 @@ describe('projectDays', () => {
   });
 });
 
+describe('projectDays morning weight (GC-50)', () => {
+  it('projects the earliest morning weight into daily_metric.morningWeightG', async () => {
+    const db = await createTestDb();
+    await seed(db, 'weight', {
+      allWeightMetrics: [
+        { timestampGMT: Date.UTC(2030, 2, 10, 18, 0), weight: 80500 },
+        { timestampGMT: Date.UTC(2030, 2, 10, 7, 15), weight: 81200 },
+      ],
+    });
+    await projectDays(db, [DAY]);
+    expect((await dailyMetricRepo(db).get(DAY))?.morningWeightG).toBe(81200);
+  });
+
+  it('leaves morningWeightG null and does not throw when there is no weight payload', async () => {
+    const db = await createTestDb();
+    await seed(db, 'resting_hr', { restingHeartRate: 52 });
+    await expect(projectDays(db, [DAY])).resolves.toMatchObject({ failedDays: 0 });
+    expect((await dailyMetricRepo(db).get(DAY))?.morningWeightG).toBeNull();
+  });
+});
+
 describe('projectFitnessAge', () => {
   it('stores fitness age from the raw row and reports whether it wrote', async () => {
     const db = await createTestDb();

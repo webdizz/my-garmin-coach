@@ -1,0 +1,1 @@
+ALTER TABLE `daily_metric` ADD `morningWeightG` real;

@@ -5,6 +5,7 @@ import {
   parseDailySummary,
   parseFitnessAge,
   parseHrv,
+  parseMorningWeight,
   parseRestingHr,
   parseSleep,
   parseStress,
@@ -248,5 +249,67 @@ describe('parseActivity avgRunCadence (GC-48)', () => {
   });
   it('is null when the field is absent', () => {
     expect(parseActivity({ activityId: 4 })?.values.avgRunCadence).toBeNull();
+  });
+});
+
+describe('parseMorningWeight (GC-50)', () => {
+  // Winter London is UTC+0, summer London is UTC+1 (BST). Epoch ms, synthetic.
+  const winter0830 = Date.UTC(2030, 0, 15, 8, 30);
+  const winter0630 = Date.UTC(2030, 0, 15, 6, 30);
+  const winter1800 = Date.UTC(2030, 0, 15, 18, 0);
+  const winter1200 = Date.UTC(2030, 0, 15, 12, 0);
+
+  it('returns the weight of a single reading at 08:30 London', () => {
+    expect(
+      parseMorningWeight({ allWeightMetrics: [{ timestampGMT: winter0830, weight: 81200 }] })
+    ).toBe(81200);
+  });
+
+  it('picks the earliest morning reading when there are several', () => {
+    expect(
+      parseMorningWeight({
+        allWeightMetrics: [
+          { timestampGMT: winter1800, weight: 80500 },
+          { timestampGMT: winter0630, weight: 81000 },
+        ],
+      })
+    ).toBe(81000);
+  });
+
+  it('returns null when the only reading is at or after 12:00 London', () => {
+    expect(
+      parseMorningWeight({ allWeightMetrics: [{ timestampGMT: winter1200, weight: 81000 }] })
+    ).toBeNull();
+  });
+
+  it('returns null for an empty array, a missing array, and non-object payloads', () => {
+    expect(parseMorningWeight({ allWeightMetrics: [] })).toBeNull();
+    expect(parseMorningWeight({})).toBeNull();
+    expect(parseMorningWeight(null)).toBeNull();
+    expect(parseMorningWeight([])).toBeNull();
+  });
+
+  it('uses London local hour in summer (BST), not UTC', () => {
+    const julyLate = Date.UTC(2030, 6, 1, 11, 30); // 12:30 BST
+    const julyMorning = Date.UTC(2030, 6, 1, 10, 30); // 11:30 BST
+    expect(
+      parseMorningWeight({ allWeightMetrics: [{ timestampGMT: julyLate, weight: 80000 }] })
+    ).toBeNull();
+    expect(
+      parseMorningWeight({ allWeightMetrics: [{ timestampGMT: julyMorning, weight: 80000 }] })
+    ).toBe(80000);
+  });
+
+  it('skips readings with a non-finite or non-positive weight or a bad timestamp', () => {
+    expect(
+      parseMorningWeight({
+        allWeightMetrics: [
+          { timestampGMT: winter0630, weight: '--' },
+          { timestampGMT: winter0630 - 3_600_000, weight: 0 },
+          { timestampGMT: 'nope', weight: 79000 },
+          { timestampGMT: winter0830, weight: 81200 },
+        ],
+      })
+    ).toBe(81200);
   });
 });

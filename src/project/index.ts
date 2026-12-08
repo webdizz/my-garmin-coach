@@ -14,6 +14,7 @@ import {
   parseDailySummary,
   parseFitnessAge,
   parseHrv,
+  parseMorningWeight,
   parseRestingHr,
   parseSleep,
   parseStress,
@@ -42,12 +43,14 @@ async function dailyPatch(get: Getter, day: string) {
   const battery = parseBodyBattery(await get('body_battery', day));
   const stress = parseStress(await get('stress', day));
   const steps = parseDailySummary(await get('daily_summary', day));
+  const morningWeightG = parseMorningWeight(await get('weight', day));
   const patch = {
     ...(hrv ?? {}),
     ...(rhr !== null ? { restingHr: rhr } : {}),
     ...(battery ?? {}),
     ...(stress !== null ? { stressOverall: stress } : {}),
     ...(steps !== null ? { steps } : {}),
+    ...(morningWeightG !== null ? { morningWeightG } : {}),
   };
   return Object.keys(patch).length > 0 ? patch : null;
 }

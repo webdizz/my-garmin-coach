@@ -63,6 +63,43 @@ export function parseRestingHr(payload: unknown): number | null {
   return num(asObject(payload)?.restingHeartRate);
 }
 
+/** Morning weigh-ins are read in London local time (GC-47: Garmin's morning source). */
+const MORNING_WEIGHT_ZONE = 'Europe/London';
+/** A reading counts as morning when its London hour is strictly below this. */
+const MORNING_WEIGHT_BEFORE_HOUR = 12;
+
+const londonHour = new Intl.DateTimeFormat('en-GB', {
+  timeZone: MORNING_WEIGHT_ZONE,
+  hour: 'numeric',
+  hourCycle: 'h23',
+});
+
+/** A usable reading: finite positive grams at a finite epoch-ms time, else null. */
+function weighReading(item: unknown): { at: number; grams: number } | null {
+  const r = asObject(item);
+  const at = num(r?.timestampGMT);
+  const grams = num(r?.weight);
+  return at !== null && grams !== null && grams > 0 ? { at, grams } : null;
+}
+
+function isBeforeMorningCutoff(at: number): boolean {
+  return Number(londonHour.format(new Date(at))) < MORNING_WEIGHT_BEFORE_HOUR;
+}
+
+/**
+ * Grams of the earliest reading in one day whose London hour is before noon, or null.
+ * Garmin weight is grams; `timestampGMT` is epoch milliseconds.
+ */
+export function parseMorningWeight(payload: unknown): number | null {
+  const readings = asObject(payload)?.allWeightMetrics;
+  if (!Array.isArray(readings)) return null;
+  const morning = readings
+    .map(weighReading)
+    .filter((r): r is { at: number; grams: number } => r !== null && isBeforeMorningCutoff(r.at));
+  if (morning.length === 0) return null;
+  return morning.reduce((a, b) => (b.at < a.at ? b : a)).grams;
+}
+
 export function parseDailySummary(payload: unknown): number | null {
   return num(asObject(payload)?.totalSteps);
 }

@@ -126,6 +126,8 @@ export const dailyMetric = sqliteTable('daily_metric', {
   bodyBatteryDrained: integer(),
   stressOverall: integer(),
   steps: integer(),
+  /** Earliest reading taken before 12:00 Europe/London, in grams (GC-50). */
+  morningWeightG: real(),
 });
 
 /** One row per sleep night (the calendar day Garmin files it under). Times in seconds. */
