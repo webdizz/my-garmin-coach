@@ -1,6 +1,6 @@
 import { INFORMATIONAL_NOTE } from '@/metrics/signals';
 import { addDays, daysBetween } from '@/metrics/dates';
-import type { Evidence, LoadResult, ReadinessResult, Signal } from '@/metrics/types';
+import type { DailyPoint, Evidence, LoadResult, ReadinessResult, Signal } from '@/metrics/types';
 import type { Intensity } from '../library/classify';
 
 /**
@@ -16,6 +16,18 @@ export const CEILING_CONFIG = {
   impactCadenceSpm: 145,
   /** This many consecutive impact days flush the ceiling to easy. */
   impactStreakDays: 3,
+  /**
+   * Morning weight rise, in grams, that caps the ceiling at easy (GC-50). Compared against the
+   * minimum of the prior `weightWindowDays` days (today excluded). A rise of exactly this value counts.
+   */
+  weightSpikeG: 800,
+  /**
+   * Length of the prior-days window, in whole days, for the weight minimum. The window is
+   * `asOf-weightWindowDays` through `asOf-1`, inclusive.
+   */
+  weightWindowDays: 7,
+  /** Minimum number of prior-window morning weights needed before the spike rule can fire. */
+  weightMinReadings: 3,
   /** Easy/rest duration cap when the user has no easy history yet. */
   defaultEasyDurationS: 45 * 60,
   clinicianHint: 'If this continues past a week, talk to a clinician.',
@@ -43,6 +55,11 @@ export interface CeilingInput {
   recent: RecentSession[];
   /** The user's median duration of easy sessions, in seconds. `null` when there is no easy history. */
   medianEasyDurationS: number | null;
+  /**
+   * Morning weights in grams, any order. Optional so existing callers are unaffected.
+   * Today's value is compared with the minimum of the prior 7 days (GC-50).
+   */
+  morningWeights?: DailyPoint[];
 }
 
 export interface Ceiling {
@@ -161,11 +178,23 @@ export function ceilingFor(input: CeilingInput): Ceiling {
     );
   }
 
-  const impactFlush = impactStreak(input.recent, asOf) >= CEILING_CONFIG.impactStreakDays;
-  if (impactFlush) {
+  const streakFlush = impactStreak(input.recent, asOf) >= CEILING_CONFIG.impactStreakDays;
+  if (streakFlush) {
     max = lower(max, 'easy');
     causes.push(`${CEILING_CONFIG.impactStreakDays} consecutive impact days`);
   }
+
+  const spike = weightSpike(input.morningWeights ?? [], asOf);
+  if (spike) {
+    const { from, to } = weightWindow(asOf);
+    max = lower(max, 'easy');
+    causes.push('weight spike vs 7-day minimum');
+    reasons.push(
+      ev('weight_morning', asOf, asOf, spike.todayG / 1000, 'kg', 1),
+      ev('weight_7d_min', from, to, spike.minG / 1000, 'kg', spike.n)
+    );
+  }
+  const impactFlush = streakFlush || spike !== null;
 
   const yesterday = addDays(asOf, -1);
   const impactYesterday = impactCadence(input.recent, yesterday);
@@ -183,6 +212,35 @@ export function ceilingFor(input: CeilingInput): Ceiling {
   const result: Ceiling = { max, maxDurationS, causes, reasons, alert, impactFlush };
   if (alert) result.note = `${INFORMATIONAL_NOTE} ${CEILING_CONFIG.clinicianHint}`;
   return result;
+}
+
+/** The prior-days window for the weight minimum: `asOf-weightWindowDays` through `asOf-1`. */
+function weightWindow(asOf: string): { from: string; to: string } {
+  return {
+    from: addDays(asOf, -CEILING_CONFIG.weightWindowDays),
+    to: addDays(asOf, -1),
+  };
+}
+
+/**
+ * Weight spike (GC-50): today's morning weight minus the minimum of the prior window, in grams.
+ * `null` when today has no weight, or fewer than `weightMinReadings` prior readings exist,
+ * or the rise is below `weightSpikeG`.
+ */
+function weightSpike(
+  points: DailyPoint[],
+  asOf: string
+): { todayG: number; minG: number; n: number } | null {
+  const today = points.find((p) => p.date === asOf)?.value;
+  if (today === null || today === undefined) return null;
+  const { from, to } = weightWindow(asOf);
+  const prior = points
+    .filter((p) => p.date >= from && p.date <= to && p.value !== null)
+    .map((p) => p.value as number);
+  if (prior.length < CEILING_CONFIG.weightMinReadings) return null;
+  const minG = Math.min(...prior);
+  if (today - minG < CEILING_CONFIG.weightSpikeG) return null;
+  return { todayG: today, minG, n: prior.length };
 }
 
 /**

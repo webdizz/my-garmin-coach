@@ -338,3 +338,115 @@ describe('CEILING_CONFIG hard spacing', () => {
     expect(CEILING_CONFIG.hardSpacingDays).toBe(3);
   });
 });
+
+describe('ceilingFor weight spike', () => {
+  const w = (date: string, grams: number | null) => ({ date, value: grams });
+  const prior = [
+    w('2030-03-05', 80000),
+    w('2030-03-06', 80500),
+    w('2030-03-07', 80200),
+    w('2030-03-08', 80700),
+    w('2030-03-09', 80300),
+  ];
+  const withToday = (grams: number | null) => [...prior, w(ASOF, grams)];
+
+  it('caps at easy with an impact flush when today is 800 g above the 7-day minimum', () => {
+    const c = ceilingFor(base({ morningWeights: withToday(80800) }));
+    expect(c.max).toBe('easy');
+    expect(c.impactFlush).toBe(true);
+    expect(c.causes).toContain('weight spike vs 7-day minimum');
+    expect(c.reasons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ metric: 'weight_morning', value: 80.8, unit: 'kg' }),
+        expect.objectContaining({ metric: 'weight_7d_min', value: 80, unit: 'kg', n: 5 }),
+      ])
+    );
+  });
+
+  it('does not cap when today is 799 g above the 7-day minimum', () => {
+    const c = ceilingFor(base({ morningWeights: withToday(80799) }));
+    expect(c.max).toBe('hard');
+    expect(c.impactFlush).toBe(false);
+    expect(c.causes).not.toContain('weight spike vs 7-day minimum');
+  });
+
+  it('does not cap when today has no morning weight', () => {
+    const c = ceilingFor(base({ morningWeights: prior }));
+    expect(c.max).toBe('hard');
+    expect(c.impactFlush).toBe(false);
+  });
+
+  it('does not cap when today value is null', () => {
+    const c = ceilingFor(base({ morningWeights: withToday(null) }));
+    expect(c.max).toBe('hard');
+    expect(c.impactFlush).toBe(false);
+  });
+
+  it('does not cap with only 2 prior readings even if the spike is present', () => {
+    const c = ceilingFor(
+      base({ morningWeights: [w('2030-03-08', 80000), w('2030-03-09', 80500), w(ASOF, 81500)] })
+    );
+    expect(c.max).toBe('hard');
+    expect(c.impactFlush).toBe(false);
+  });
+
+  it('excludes today and readings outside the 7-day window from the minimum', () => {
+    const c = ceilingFor(
+      base({
+        morningWeights: [
+          w('2030-03-02', 70000),
+          w('2030-03-03', 80500),
+          w('2030-03-05', 80600),
+          w('2030-03-06', 80700),
+          w('2030-03-07', 80800),
+          w(ASOF, 80800),
+        ],
+      })
+    );
+    expect(c.max).toBe('hard');
+    expect(c.causes).not.toContain('weight spike vs 7-day minimum');
+  });
+
+  it('ignores a reading dated today when computing the minimum', () => {
+    const c = ceilingFor(
+      base({
+        morningWeights: [
+          w('2030-03-05', 80500),
+          w('2030-03-06', 80600),
+          w('2030-03-07', 80700),
+          w(ASOF, 80900),
+        ],
+      })
+    );
+    expect(c.max).toBe('hard');
+  });
+
+  it('is unchanged when morningWeights is omitted', () => {
+    const c = ceilingFor(base());
+    expect(c.max).toBe('hard');
+    expect(c.impactFlush).toBe(false);
+    expect(c.reasons.find((r) => r.metric === 'weight_morning')).toBeUndefined();
+  });
+
+  it('combines a weight spike with an impact streak', () => {
+    const c = ceilingFor(
+      base({
+        morningWeights: withToday(80800),
+        recent: ['2030-03-08', '2030-03-09', ASOF].map((date): RecentSession => ({
+          date,
+          intensity: 'easy',
+          kind: 'run',
+          cadence: 160,
+        })),
+      })
+    );
+    expect(c.max).toBe('easy');
+    expect(c.impactFlush).toBe(true);
+    expect(c.causes).toEqual(
+      expect.arrayContaining([
+        'weight spike vs 7-day minimum',
+        `${CEILING_CONFIG.impactStreakDays} consecutive impact days`,
+      ])
+    );
+  });
+});
