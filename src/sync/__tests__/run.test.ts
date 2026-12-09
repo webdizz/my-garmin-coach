@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { createTestDb } from '../../db/testing';
 import { GarminApiError, GarminKeyInvalidError, type GarminClient } from '../../garmin/client';
-import { createSyncService, describeError, type SyncServiceOptions } from '../run';
+import { createSyncService, describeError } from '../run';
 import type { KindSpec } from '../pull';
 
 // Synthetic data only. NOW is 2030-01-10 12:00 UTC; the run day is the local calendar day.

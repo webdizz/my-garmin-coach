@@ -21,7 +21,9 @@ function fakeTimers() {
     clearTimer: (handle: unknown) => {
       cleared.push(handle);
     },
-    fireLast: () => armed[armed.length - 1].fn(),
+    fireLast: () => {
+      armed[armed.length - 1].fn();
+    },
   };
 }
 

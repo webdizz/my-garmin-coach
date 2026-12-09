@@ -10,11 +10,11 @@ const DB = { fake: 'db' };
 const latestFetchedAt = jest.fn(async () => new Date('2030-03-10T08:00:00Z'));
 const getDb = jest.fn(async () => DB);
 type RefreshOutcome = { status: 'skipped' } | { status: 'stored'; days: number };
-const refreshWeather = jest.fn(
-  async (_db: unknown, _now: Date): Promise<RefreshOutcome> => ({ status: 'skipped' })
-);
+const refreshWeather = jest.fn<Promise<RefreshOutcome>, [unknown, Date]>(async () => ({
+  status: 'skipped',
+}));
 const schedulerStart = jest.fn(async () => undefined);
-const createScheduler = jest.fn((_options: SchedulerOptions) => ({
+const createScheduler = jest.fn<{ start: jest.Mock; stop: jest.Mock }, [SchedulerOptions]>(() => ({
   start: schedulerStart,
   stop: jest.fn(),
 }));
@@ -43,9 +43,7 @@ import { WEATHER_SLOTS } from '../schedule';
 import { startWeatherScheduler } from '../index';
 
 function options(): SchedulerOptions {
-  const call = createScheduler.mock.calls[0];
-  if (!call) throw new Error('scheduler not created');
-  return call[0];
+  return createScheduler.mock.calls[0][0];
 }
 
 describe('startWeatherScheduler', () => {

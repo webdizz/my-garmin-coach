@@ -42,7 +42,7 @@ function fakeClient(overrides: Partial<GarminClient> = {}): GarminClient {
     vo2MaxRange: async () => [],
     activities: async () => [],
     ...overrides,
-  } as GarminClient;
+  };
 }
 
 describe('sync service hooks', () => {
@@ -73,7 +73,8 @@ describe('sync service hooks', () => {
       { days: 3 }
     );
     expect(projectDaysMock).toHaveBeenCalledTimes(1);
-    expect([...projectDaysMock.mock.calls[0][1]].sort()).toEqual(['2030-01-09', '2030-01-10']);
+    const projected = projectDaysMock.mock.calls[0][1] as string[];
+    expect([...projected].sort()).toEqual(['2030-01-09', '2030-01-10']);
     expect(projectFitnessAgeMock).toHaveBeenCalledWith(expect.anything(), '2030-01-10');
   });
 

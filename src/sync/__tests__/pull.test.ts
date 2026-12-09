@@ -93,7 +93,7 @@ describe('range endpoints indexed by day', () => {
         { calendarDate: '2030-01-08T00:00' },
         { calendarDate: '2030-01-09' },
       ] as never[];
-    const { pullCtx } = ctx(fakeClient({ sleepRange: sleepRange as never }));
+    const { pullCtx } = ctx(fakeClient({ sleepRange }));
     const out = await spec('sleep').pull(pullCtx, FROM, TO);
     expect([...out.keys()]).toEqual(['2030-01-09']);
   });
