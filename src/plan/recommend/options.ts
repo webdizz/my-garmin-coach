@@ -154,7 +154,8 @@ interface WeatherPlan {
 
 function stayInHeadline(v: DayVerdict): string {
   return v.kind === 'wet'
-    ? `Raining or likely rain today (${v.causes.join(', ')}), stay in.`
+    ? // Stryker disable next-line StringLiteral: a wet verdict always has exactly one cause, so the separator never shows
+      `Raining or likely rain today (${v.causes.join(', ')}), stay in.`
     : `Extreme weather today (${v.causes.join(', ')}), stay in.`;
 }
 

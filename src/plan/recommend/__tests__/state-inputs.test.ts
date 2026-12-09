@@ -44,6 +44,14 @@ describe('easy-session median that caps the duration', () => {
     expect(state.ceiling.maxDurationS).toBe(2400);
   });
 
+  it('uses the 45-minute default when there is no easy history at all', async () => {
+    const db = await createTestDb();
+    await hardYesterday(db);
+    const state = await getTodayOptions(db, { now: NOW });
+    expect(state.ceiling.max).toBe('easy');
+    expect(state.ceiling.maxDurationS).toBe(45 * 60);
+  });
+
   it('averages the two middle values for an even count', async () => {
     const db = await createTestDb();
     await hardYesterday(db);
@@ -93,6 +101,13 @@ describe('library window and note', () => {
     const state = await getTodayOptions(db, { now: NOW });
     expect(state.note).toBe(LIBRARY_NOTE);
   });
+
+  it('leaves the note key out entirely when there is nothing to say', async () => {
+    const db = await createTestDb();
+    await easy(db, 'a', '2030-03-01', 1800);
+    await easy(db, 'b', '2030-03-02', 1800);
+    expect(Object.keys(await getTodayOptions(db, { now: NOW }))).not.toContain('note');
+  });
 });
 
 describe('today’s weather', () => {
@@ -114,6 +129,27 @@ describe('today’s weather', () => {
     expect(state.options.some((o) => o.reason.startsWith('Raining or likely rain today'))).toBe(
       true
     );
+  });
+
+  it('on a wet day the explore pick is an indoor idea, with no outdoor warning', async () => {
+    const db = await createTestDb();
+    await settingsRepo(db).set('weather.location', { lat: 51.5, lon: -0.1, label: 'Testville' });
+    await weatherDayRepo(db).upsert([
+      {
+        date: '2030-03-10',
+        tempMinC: 8,
+        tempMaxC: 12,
+        precipMm: 20,
+        precipProbPct: 90,
+        windMaxKph: 20,
+        fetchedAt: NOW,
+      },
+    ]);
+    const explore = (await getTodayOptions(db, { now: NOW })).options.find(
+      (o) => o.source === 'explore'
+    );
+    expect(['mobility', 'strength']).toContain(explore?.family);
+    expect(explore?.reason).not.toContain('No indoor explore session fits');
   });
 
   it('ignores a forecast older than 24 hours', async () => {
@@ -180,6 +216,14 @@ describe('explore history window', () => {
     const db = await createTestDb();
     await hardYesterday(db);
     await walkModerate(db, '2030-01-11');
+    const state = await getTodayOptions(db, { now: NOW });
+    expect(state.options.find((o) => o.source === 'explore')?.id).toBe('walk-brisk');
+  });
+
+  it('a walk done exactly 89 days ago is still inside the window', async () => {
+    const db = await createTestDb();
+    await hardYesterday(db);
+    await walkModerate(db, '2029-12-11');
     const state = await getTodayOptions(db, { now: NOW });
     expect(state.options.find((o) => o.source === 'explore')?.id).toBe('walk-brisk');
   });

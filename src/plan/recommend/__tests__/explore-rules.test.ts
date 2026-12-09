@@ -242,4 +242,12 @@ describe('pickExplore mobility fallback', () => {
       'EXPLORE_CATALOG needs at least one mobility entry'
     );
   });
+
+  it('falls back to every fitting idea when all of them were done recently', () => {
+    const catalog = [entry('r'), entry('w', { family: 'walk' })];
+    const recent = [fact('run', 'easy', TODAY), fact('walk', 'easy', TODAY)];
+    for (const day of DAYS) {
+      expect(['r', 'w']).toContain(pickExplore(catalog, [], ceil('easy'), recent, day).key);
+    }
+  });
 });
