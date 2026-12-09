@@ -95,7 +95,7 @@ export function buildLibrary(activities: ActivityRow[], asOf: string): Template[
     let lastDone = '';
     for (const r of rows) {
       // Stryker disable next-line ConditionalExpression,EqualityOperator: every row has a date (filtered above), and equal dates write the same value
-    if (r.date && r.date > lastDone) lastDone = r.date;
+      if (r.date && r.date > lastDone) lastDone = r.date;
     }
     templates.push({
       key,

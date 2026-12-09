@@ -284,7 +284,10 @@ describe('buildLibrary', () => {
 
   it('skips each invalid row even when it matches a valid group', () => {
     // Short valid rows, so a zero-second row lands in the same `short` group.
-    const valid = [row({ garminId: 'v1', durationS: 1200 }), row({ garminId: 'v2', durationS: 1200 })];
+    const valid = [
+      row({ garminId: 'v1', durationS: 1200 }),
+      row({ garminId: 'v2', durationS: 1200 }),
+    ];
     const invalid: Partial<ActivityRow>[] = [
       { date: null },
       { durationS: null },

@@ -60,7 +60,7 @@ describe('classifyIntensity training-effect fallback', () => {
         zones: { z1: 0, z2: 0, z3: 0, z4: 0, z5: 0 },
         teAerobic: 4.0,
         teAnaerobic: null,
-      }),
+      })
     ).toBe('hard');
   });
 });

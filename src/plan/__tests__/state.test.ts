@@ -164,7 +164,10 @@ describe('getPlanState', () => {
     });
     expect(lastDay.todayPick).toMatchObject({ id: 'run-hills' });
 
-    await repo.pickToday({ date: '2030-03-11', sport: 'run', sessionType: 'run-tempo' }, isPickOptionId);
+    await repo.pickToday(
+      { date: '2030-03-11', sport: 'run', sessionType: 'run-tempo' },
+      isPickOptionId
+    );
     const dayAfter = await getPlanState(db, {
       weekStart: WEEK,
       selectedDay: WEEK,
