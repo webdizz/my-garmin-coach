@@ -567,6 +567,20 @@ describe('plan misc', () => {
     );
   });
 
+  it('names the slot when undo finds an applied suggestion whose slot has gone', async () => {
+    const { db, repo, slot } = await setup();
+    const s = await repo.propose({
+      slotId: slot.id,
+      proposedChange: { sport: 'trail' },
+      reason: 'x',
+    });
+    await repo.apply(s.id);
+    await db.run(sql`PRAGMA foreign_keys = OFF`);
+    await db.run(sql`DELETE FROM plan_slot WHERE id = ${slot.id}`);
+    await db.run(sql`PRAGMA foreign_keys = ON`);
+    await expect(repo.undo(s.id)).rejects.toThrow(new PlanNotFoundError('slot id not found'));
+  });
+
   it('names the slot when a forecast targets an unknown slot', async () => {
     const repo = planRepo(await createTestDb());
     await expect(
