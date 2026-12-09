@@ -38,6 +38,7 @@ export function formatDelta(delta: number | null, suffix: string, unit = ''): st
   if (delta === null) return '';
   const rounded = Math.round(delta);
   if (rounded === 0) return `no change ${suffix}`;
+  // Stryker disable next-line EqualityOperator: rounded is never 0 here (returned above), so >= is the same
   const arrow = rounded > 0 ? '▲' : '▼';
   const u = unit ? ` ${unit}` : '';
   return `${arrow} ${Math.abs(rounded)}${u} ${suffix}`;
@@ -49,5 +50,6 @@ export function formatDelta(delta: number | null, suffix: string, unit = ''): st
  */
 export function deltaTone(delta: number | null, higherIsBetter: boolean): DeltaTone {
   if (delta === null || Math.round(delta) === 0) return 'neutral';
+  // Stryker disable next-line EqualityOperator: delta is never 0 here (rounds to 0 and returned above)
   return delta > 0 === higherIsBetter ? 'ok' : 'warn';
 }

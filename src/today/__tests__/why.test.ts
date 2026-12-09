@@ -79,4 +79,33 @@ describe('whyText', () => {
       'HRV 48 ms has no 7-day baseline yet.'
     );
   });
+
+  it('spells out the exact sentence for each component kind', () => {
+    expect(whyText(scored([{ ...hrv, value: 54 }]))).toBe(
+      'HRV 54 ms is 6% over your 7-day baseline (51 ms).'
+    );
+    expect(whyText(scored([{ ...rhr, value: 50 }]))).toBe(
+      'Resting HR 50 bpm is 2 bpm below your 7-day baseline (52 bpm).'
+    );
+    expect(whyText(scored([sleep]))).toBe('Sleep was 7h12. Garmin sleep score 81.');
+    expect(whyText(scored([{ ...sleep, evidence: [] }]))).toBe('Sleep was 7h12.');
+  });
+
+  it('a resting HR within half a beat of its baseline reads as at baseline', () => {
+    expect(whyText(scored([{ ...rhr, value: 52.4 }]))).toBe(
+      'Resting HR 52 bpm is at your 7-day baseline (52 bpm).'
+    );
+  });
+
+  it('notes a missing resting HR baseline without inventing one', () => {
+    expect(whyText(scored([{ ...rhr, baseline: null }]))).toBe(
+      'Resting HR 54 bpm has no 7-day baseline yet.'
+    );
+  });
+
+  it('joins several components with single spaces, in order', () => {
+    expect(whyText(scored([hrv, rhr]))).toBe(
+      'HRV 48 ms is 6% under your 7-day baseline (51 ms). Resting HR 54 bpm is 2 bpm above your 7-day baseline (52 bpm).'
+    );
+  });
 });

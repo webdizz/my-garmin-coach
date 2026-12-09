@@ -110,6 +110,68 @@ describe('getTodayState', () => {
   });
 });
 
+describe('getTodayState: chart, band and labels', () => {
+  it('the RHR band comes from the 7 days before today, and the axis spans data and band, skipping gaps', async () => {
+    const db = await createTestDb();
+    // Baseline window (yesterday back): four readings, so a baseline exists. Today is an outlier.
+    const baseline: [number, number][] = [
+      [-1, 48],
+      [-2, 52],
+      [-3, 56],
+      [-4, 50],
+    ];
+    for (const [offset, rhr] of baseline) {
+      await dailyMetricRepo(db).upsert(day(offset), { restingHr: rhr });
+    }
+    await dailyMetricRepo(db).upsert(day(0), { restingHr: 60 });
+    const state = await getTodayState(db, { running: false, now: NOW });
+
+    expect(state.baselines.rhr?.value).toBeCloseTo(51.5);
+    expect(state.rhr.band).toEqual([48, 56]);
+    // Missing days are gaps, not zeros: the axis is the data range, not 0 to 60.
+    expect(state.rhr.min).toBe(48);
+    expect(state.rhr.max).toBe(60);
+    expect(state.rhr.values.filter((v) => v === null).length).toBe(25);
+    expect(state.tiles.rhr.value).toBe(60);
+    expect(state.tiles.rhr.delta).toBeCloseTo(60 - 51.5);
+  });
+
+  it('no band without a baseline, and the axis is the one reading today', async () => {
+    const db = await createTestDb();
+    await dailyMetricRepo(db).upsert(day(0), { restingHr: 60 });
+    const state = await getTodayState(db, { running: false, now: NOW });
+    expect(state.rhr.band).toBeNull();
+    expect(state.rhr.min).toBe(60);
+    expect(state.rhr.max).toBe(60);
+  });
+
+  it('shows the date as a long weekday, day and month in British English', async () => {
+    const state = await getTodayState(await createTestDb(), { running: false, now: NOW });
+    expect(state.dateLabel).toBe('Sunday 10 March');
+  });
+
+  it('a VO₂max reading exactly 30 days back is the reference; one day later is not', async () => {
+    const db = await createTestDb();
+    await vo2maxRepo(db).upsert(day(-30), { vo2Max: 50, sport: 'generic' });
+    await vo2maxRepo(db).upsert(day(-5), { vo2Max: 52, sport: 'generic' });
+    expect((await getTodayState(db, { running: false, now: NOW })).tiles.vo2max.delta30d).toBe(2);
+
+    const later = await createTestDb();
+    await vo2maxRepo(later).upsert(day(-29), { vo2Max: 50, sport: 'generic' });
+    await vo2maxRepo(later).upsert(day(-5), { vo2Max: 52, sport: 'generic' });
+    expect((await getTodayState(later, { running: false, now: NOW })).tiles.vo2max.delta30d).toBeNull();
+  });
+
+  it('the VO₂max tile reads the preferred sport only (running before generic)', async () => {
+    const db = await createTestDb();
+    await vo2maxRepo(db).upsert(day(-40), { vo2Max: 47, sport: 'running' });
+    await vo2maxRepo(db).upsert(day(-3), { vo2Max: 55, sport: 'generic' });
+    await vo2maxRepo(db).upsert(day(-2), { vo2Max: 49, sport: 'running' });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.vo2max).toEqual({ value: 49, sport: 'running', date: day(-2), delta30d: 2 });
+  });
+});
+
 describe('greetingFor', () => {
   it('uses the local hour: morning before noon, afternoon before 18:00, evening after', () => {
     expect(greetingFor(8)).toBe('Good morning');

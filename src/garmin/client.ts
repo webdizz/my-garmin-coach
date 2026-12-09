@@ -141,6 +141,7 @@ export function createGarminClient(options: GarminClientOptions): GarminClient {
   /** Build a request URL and refuse anything that does not stay on the allowlisted origin. */
   const urlFor = (path: string): string => {
     const url = new URL(path, baseUrl);
+    // Stryker disable next-line ConditionalExpression,StringLiteral: paths are internal constants, so the origin always matches; kept as a guard
     if (url.origin !== baseUrl) throw new Error('Refusing request outside the Garmin origin');
     return url.toString();
   };
