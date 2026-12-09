@@ -1,6 +1,5 @@
 /** @jest-environment jsdom */
 import { render, screen, within } from '@testing-library/react';
-import type { Db } from '@/db/client';
 import type { PlanState } from '@/plan/state';
 import type { TodayOptionsState } from '@/plan/recommend/state';
 import { getPlanState } from '@/plan/state';
@@ -10,7 +9,7 @@ import { PlanBody } from '../plan-body';
 // Synthetic fixtures only. Week of Mon 4 March 2030; "today" is Tue 5 March 2030 at noon.
 jest.mock('server-only', () => ({}));
 jest.mock('next/server', () => ({ connection: () => Promise.resolve() }));
-jest.mock('@/db', () => ({ getDb: () => Promise.resolve({} as Db) }));
+jest.mock('@/db', () => ({ getDb: () => Promise.resolve(undefined) }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock('@/plan/state', () => ({ getPlanState: jest.fn() }));
 jest.mock('@/plan/recommend/state', () => ({ getTodayOptions: jest.fn() }));
@@ -222,7 +221,7 @@ describe('Plan body rendering', () => {
         })
       );
       const { container } = await renderPlan();
-      const bars = Array.from(container.querySelectorAll('nav i')) as HTMLElement[];
+      const bars = Array.from<HTMLElement>(container.querySelectorAll('nav i'));
       expect(bars[0].style.height).toBe('56px');
       expect(bars[1].style.height).toBe('28px');
       expect(bars[2].style.height).toBe('6px');
@@ -497,7 +496,7 @@ describe('Plan body rendering', () => {
             ],
           },
         ],
-      } as unknown as TodayOptionsState);
+      });
       await renderPlan();
       expect(screen.getByText('Numbers used')).toBeInTheDocument();
       expect(screen.getByText('library sessions 6.3 sessions')).toBeInTheDocument();
@@ -627,7 +626,7 @@ describe('Plan body rendering', () => {
             ],
           },
         ],
-      } as unknown as TodayOptionsState);
+      });
       await renderPlan();
       expect(
         screen.getByText('library sessions 6 sessions · readiness 42 score')
@@ -676,7 +675,7 @@ describe('Plan body rendering', () => {
         })
       );
       const { container } = await renderPlan();
-      const bars = Array.from(container.querySelectorAll('nav i')) as HTMLElement[];
+      const bars = Array.from<HTMLElement>(container.querySelectorAll('nav i'));
       expect(bars[0].style.background).toContain('linear-gradient(to top, var(--color-accent) 80%');
       expect(bars[1].style.background).toContain('var(--color-line)');
     });

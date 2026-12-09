@@ -143,7 +143,7 @@ function DayCell({
   href,
 }: {
   day: PlanState['days'][number];
-  label: string;
+  label: string | undefined;
   minutes: number;
   easyPercent: number | null;
   peak: number;
@@ -222,7 +222,7 @@ function WeekOverview({ state, weekDay }: { state: PlanState; weekDay: string })
               <DayCell
                 key={day.date}
                 day={day}
-                label={DAY_LABEL[i]}
+                label={DAY_LABEL.at(i)}
                 minutes={state.dayMinutes.at(i) ?? 0}
                 easyPercent={state.dayEasyPercent.at(i) ?? null}
                 peak={peak}
