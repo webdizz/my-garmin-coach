@@ -17,8 +17,10 @@ const DAY_LABEL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 /** Parses a URL day or week, falling back to the default when it is absent or invalid. */
 function safeDay(raw: string | undefined, fallback: string): string {
+  // Stryker disable next-line ConditionalExpression: equivalent; parseDay(undefined) throws and falls back
   if (raw === undefined) return fallback;
   try {
+    // Stryker disable next-line StringLiteral: equivalent; the field name only reaches a discarded error
     return parseDay(raw, 'day');
   } catch {
     return fallback;
@@ -220,7 +222,7 @@ function WeekOverview({ state, weekDay }: { state: PlanState; weekDay: string })
               <DayCell
                 key={day.date}
                 day={day}
-                label={DAY_LABEL.at(i) ?? ''}
+                label={DAY_LABEL[i]}
                 minutes={state.dayMinutes.at(i) ?? 0}
                 easyPercent={state.dayEasyPercent.at(i) ?? null}
                 peak={peak}
