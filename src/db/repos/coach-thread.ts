@@ -42,14 +42,15 @@ export function coachThreadRepo(db: Db) {
 
     /** Newest activity first. Both bounds optional; with no bounds this is every thread (Weeks). */
     async list(range: { activeFrom?: Date; activeTo?: Date }): Promise<CoachThreadRow[]> {
-      const conditions = [
-        range.activeFrom ? gte(coachThread.updatedAt, range.activeFrom) : undefined,
-        range.activeTo ? lte(coachThread.updatedAt, range.activeTo) : undefined,
-      ].filter((c) => c !== undefined);
       return db
         .select()
         .from(coachThread)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .where(
+          and(
+            range.activeFrom ? gte(coachThread.updatedAt, range.activeFrom) : undefined,
+            range.activeTo ? lte(coachThread.updatedAt, range.activeTo) : undefined
+          )
+        )
         .orderBy(desc(coachThread.updatedAt), desc(coachThread.id));
     },
 
