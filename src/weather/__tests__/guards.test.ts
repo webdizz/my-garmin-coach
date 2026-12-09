@@ -29,6 +29,18 @@ describe('form coordinate parsing', () => {
     expect(at('50.').ok).toBe(false);
   });
 
+  it('accepts only a whole number of degrees or a decimal, never scientific or hex notation', () => {
+    expect(at('1e1').ok).toBe(false);
+    expect(at('0x10').ok).toBe(false);
+    expect(at('1.5.5').ok).toBe(false);
+  });
+
+  it('a single blank coordinate with a place name is an error, never a clear', () => {
+    expect(locationFromFields({ label: '', lat: '50', lon: '' }).ok).toBe(false);
+    expect(locationFromFields({ label: '', lat: '', lon: '30' }).ok).toBe(false);
+    expect(locationFromFields({ label: 'Home', lat: '', lon: '' }).ok).toBe(false);
+  });
+
   it('treats whitespace-only fields as blank for the clear check', () => {
     expect(locationFromFields({ label: '  ', lat: '   ', lon: ' ' })).toEqual({
       ok: true,

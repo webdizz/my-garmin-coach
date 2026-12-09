@@ -91,6 +91,21 @@ describe('forecast body validation', () => {
     );
   });
 
+  it('rejects a value that is neither a list nor iterable, with the field message', () => {
+    expect(() => parseForecast({ daily: { ...DAILY, wind_speed_10m_max: 5 } })).toThrow(
+      'wind_speed_10m_max is not a list of numbers'
+    );
+    expect(() => parseForecast({ daily: { ...DAILY, wind_speed_10m_max: {} } })).toThrow(
+      'wind_speed_10m_max is not a list of numbers'
+    );
+    expect(() => parseForecast({ daily: { ...DAILY, time: 5 } })).toThrow(
+      'daily.time is not a list of days'
+    );
+    expect(() => parseForecast({ daily: { ...DAILY, time: null } })).toThrow(
+      'daily.time is not a list of days'
+    );
+  });
+
   it('rejects a non-list day list with its own message', () => {
     expect(() => parseForecast({ daily: { ...DAILY, time: '2030-03-10' } })).toThrow(
       new WeatherFetchError('daily.time is not a list of days')
