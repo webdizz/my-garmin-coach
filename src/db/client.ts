@@ -10,6 +10,7 @@ export type Db = Awaited<ReturnType<typeof createDb>>;
 /** Filesystem path for a `file:` URL, or undefined for non-file URLs (`:memory:`, `libsql:`, ...). */
 function filePathOf(url: string): string | undefined {
   if (!url.startsWith('file:') || url.startsWith('file::memory:')) return undefined;
+  // Stryker disable next-line MethodExpression: a sliced `///path` and fileURLToPath resolve to the same directory via path.resolve.
   return url.startsWith('file://') ? fileURLToPath(url) : url.slice('file:'.length);
 }
 
@@ -22,6 +23,7 @@ export async function createDb(url: string, authToken?: string) {
   if (filePath) fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
 
   const client = createClient({ url, authToken });
+  // Stryker disable next-line ConditionalExpression: WAL is a no-op on an in-memory DB, so the guard only skips a pragma.
   if (filePath) {
     // WAL keeps readers unblocked during sync writes.
     await client.execute('PRAGMA journal_mode = WAL');

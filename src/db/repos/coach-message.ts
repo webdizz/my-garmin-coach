@@ -47,11 +47,9 @@ const MAX_SEARCH_LIMIT = 100;
  * and cannot make the query throw. Returns null when nothing is left to search for.
  */
 function toFtsQuery(raw: string): string | null {
-  const terms = raw
-    .split(/\s+/)
-    .filter((t) => t.length > 0)
-    .map((t) => `"${t.replace(/"/g, '""')}"`);
-  return terms.length > 0 ? terms.join(' ') : null;
+  const words = raw.match(/\S+/g);
+  if (!words) return null;
+  return words.map((t) => `"${t.replace(/"/g, '""')}"`).join(' ');
 }
 
 function searchLimit(value: unknown): number {

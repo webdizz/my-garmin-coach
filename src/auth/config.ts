@@ -27,6 +27,25 @@ export interface AuthOptions {
 const unauthorized = (message: string) => new APIError('UNAUTHORIZED', { message });
 
 /**
+ * Consumes the enrollment link once registration succeeds. Only the link path carries a context; a
+ * signed-in owner adding a device has none and is let through.
+ */
+export async function completeRegistration(
+  db: Db,
+  context: string | null | undefined
+): Promise<void> {
+  if (!context) return;
+  const used = await consumeEnrollmentToken(db, context);
+  if (!used) throw unauthorized('Enrollment link expired or already used');
+}
+
+/** The passkey plugin's `afterVerification` hook: consumes the link once registration succeeds. */
+export const afterEnrollment =
+  (db: Db) =>
+  ({ context }: { context?: string | null }) =>
+    completeRegistration(db, context);
+
+/**
  * Single-user, passkey-only auth. No sign-up, no password, no social login:
  * the only way to add a credential is an enrollment token minted from the host
  * (`npm run auth:enroll`) or an existing session.
@@ -57,6 +76,7 @@ export function createAuth(db: Db, { secret, origin }: AuthOptions) {
     plugins: [
       passkey({
         rpID,
+        // Stryker disable next-line StringLiteral: the passkey plugin falls back to appName, which is the same 'Baseline'.
         rpName: 'Baseline',
         origin,
         // Discoverable credentials so sign-in needs no username; Face ID / PIN is mandatory.
@@ -75,12 +95,7 @@ export function createAuth(db: Db, { secret, origin }: AuthOptions) {
             if (!owner) throw unauthorized('Enrollment link expired or already used');
             return { id: owner.id, name: owner.email, displayName: owner.name };
           },
-          async afterVerification({ context }) {
-            // Context is only present on the enrollment-link path; a signed-in owner adding a device has none.
-            if (!context) return;
-            const used = await consumeEnrollmentToken(db, context);
-            if (!used) throw unauthorized('Enrollment link expired or already used');
-          },
+          afterVerification: afterEnrollment(db),
         },
       }),
     ],

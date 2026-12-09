@@ -21,7 +21,7 @@ import {
   type WeatherForecastRow,
 } from '../schema';
 import { bucketSeries } from './bucket';
-import { addDays, assertMonday, mondayOf, parseDay } from './day';
+import { addDays, assertMonday, definedOnly, mondayOf, parseDay } from './day';
 import { isStale, weatherOk, type WeatherLimits } from './plan-rules';
 
 const MAX_TEXT = 120;
@@ -203,16 +203,12 @@ async function nextDecisionTime(tx: Tx, slotId: string): Promise<Date> {
     .select({ decidedAt: planSuggestion.decidedAt })
     .from(planSuggestion)
     .where(and(eq(planSuggestion.slotId, slotId), eq(planSuggestion.state, 'applied')));
-  const latest = applied.reduce(
-    (max, row) => (row.decidedAt && row.decidedAt.getTime() > max ? row.decidedAt.getTime() : max),
-    0
-  );
+  const latest = applied.reduce((max, row) => Math.max(max, row.decidedAt?.getTime() ?? 0), 0);
   return new Date(Math.max(Date.now(), latest + 1));
 }
 
-/** Deletes plan slots with their forecasts and suggestions (no foreign keys). Empty list is a no-op. */
+/** Deletes plan slots with their forecasts and suggestions (no foreign keys). An empty list matches no rows. */
 async function deleteSlotRows(tx: Tx, slotIds: readonly string[]): Promise<void> {
-  if (slotIds.length === 0) return;
   await tx.delete(weatherForecast).where(inArray(weatherForecast.slotId, [...slotIds]));
   await tx.delete(planSuggestion).where(inArray(planSuggestion.slotId, [...slotIds]));
   await tx.delete(planSlot).where(inArray(planSlot.id, [...slotIds]));
@@ -247,9 +243,7 @@ export function planRepo(db: Db) {
           'goalId does not match a goal'
         );
       }
-      const set = Object.fromEntries(
-        Object.entries(patch).filter(([, value]) => value !== undefined)
-      );
+      const set = definedOnly(patch);
       const [row] = await db
         .insert(planWeek)
         .values({ weekStart: day, ...set })
@@ -420,7 +414,6 @@ export function planRepo(db: Db) {
             .where(and(eq(planSlot.date, day), eq(planSlot.status, 'planned')))
             .orderBy(asc(planSlot.id))
         ).filter((slot) => isPickId(slot.sessionType));
-        if (slots.length === 0) return 0;
         const acts = await tx
           .select({ id: activity.id, typeKey: activity.typeKey })
           .from(activity)
@@ -641,7 +634,6 @@ export function planRepo(db: Db) {
 
     /** Forecasts for many slots in one query. Slots without a forecast are absent from the result. */
     async forecastsForSlots(slotIds: readonly string[]): Promise<WeatherForecastRow[]> {
-      if (slotIds.length === 0) return [];
       return db
         .select()
         .from(weatherForecast)
