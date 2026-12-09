@@ -55,30 +55,87 @@ describe('/api/plan POST', () => {
     expect(await todaySlots()).toEqual([]);
   });
 
-  it('refuses a cross-site origin with 403', async () => {
+  it('refuses a cross-site origin with 403 and the forbidden body', async () => {
     const res = await POST(
       post({ action: 'pick', id: 'rest' }, { origin: 'https://evil.example' })
     );
     expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'forbidden' });
     expect(await todaySlots()).toEqual([]);
   });
 
-  it('refuses a body that is not a JSON object', async () => {
+  it('refuses an origin that is not a parseable URL, as cross-site', async () => {
+    const res = await POST(post({ action: 'pick', id: 'rest' }, { origin: 'not a url' }));
+    expect(res.status).toBe(403);
+    expect(await todaySlots()).toEqual([]);
+  });
+
+  it('accepts a same-site origin that matches the host', async () => {
+    const ids = await todayIds();
+    const res = await POST(
+      post({ action: 'pick', id: ids.rest }, { origin: 'http://localhost:3344' })
+    );
+    expect(res.status).toBe(201);
+    expect(await todaySlots()).toHaveLength(1);
+  });
+
+  it('refuses a body that is not a JSON object, with the exact message', async () => {
     const res = await POST(
       new Request(URL_, { method: 'POST', headers: { host: 'localhost:3344' }, body: 'nope' })
     );
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'body must be a JSON object' });
   });
 
-  it('refuses an unknown action', async () => {
+  it('refuses a JSON null body, which is not an object', async () => {
+    const res = await POST(post(null));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'body must be a JSON object' });
+  });
+
+  it('refuses a JSON primitive body such as a string or number', async () => {
+    const str = await POST(post('text'));
+    expect(str.status).toBe(400);
+    expect(await str.json()).toEqual({ error: 'body must be a JSON object' });
+    const num = await POST(post(5));
+    expect(num.status).toBe(400);
+    expect(await num.json()).toEqual({ error: 'body must be a JSON object' });
+  });
+
+  it('treats a JSON array as an object with no action, so it is an unknown action', async () => {
+    const res = await POST(post([]));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'unknown action' });
+  });
+
+  it('refuses an unknown action with the exact message', async () => {
     const res = await POST(post({ action: 'addSlot' }));
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'unknown action' });
   });
 
   it('refuses a pick without an id, naming the field only', async () => {
     const res = await POST(post({ action: 'pick' }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'id is required' });
+  });
+
+  it('refuses an empty id and a non-string id as missing', async () => {
+    const empty = await POST(post({ action: 'pick', id: '' }));
+    expect(await empty.json()).toEqual({ error: 'id is required' });
+    const numeric = await POST(post({ action: 'pick', id: 42 }));
+    expect(numeric.status).toBe(400);
+    expect(await numeric.json()).toEqual({ error: 'id is required' });
+  });
+
+  it('refuses an id longer than 64 characters as missing, and lets 64 through to the lookup', async () => {
+    const tooLong = await POST(post({ action: 'pick', id: 'x'.repeat(65) }));
+    expect(tooLong.status).toBe(400);
+    expect(await tooLong.json()).toEqual({ error: 'id is required' });
+
+    const atLimit = await POST(post({ action: 'pick', id: 'x'.repeat(64) }));
+    expect(atLimit.status).toBe(400);
+    expect(await atLimit.json()).toEqual({ error: "id is not one of today's options" });
   });
 
   it('refuses an id that is not one of today’s options', async () => {
@@ -88,10 +145,11 @@ describe('/api/plan POST', () => {
     expect(await todaySlots()).toEqual([]);
   });
 
-  it('picks rest and stores a planned slot for today', async () => {
+  it('picks rest, stores a planned slot for today and answers the ok body with 201', async () => {
     const ids = await todayIds();
     const res = await POST(post({ action: 'pick', id: ids.rest }));
     expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ ok: true });
     const [slot] = await todaySlots();
     expect(slot).toMatchObject({
       sport: 'rest',
@@ -111,11 +169,12 @@ describe('/api/plan POST', () => {
     expect(slots[0].sessionType).toBe(ids.explore);
   });
 
-  it('unpicks today and removes the open slot', async () => {
+  it('unpicks today, removes the open slot and answers the ok body with 200', async () => {
     const ids = await todayIds();
     await POST(post({ action: 'pick', id: ids.rest }));
     const res = await POST(post({ action: 'unpick' }));
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
     expect(await todaySlots()).toEqual([]);
   });
 
@@ -124,8 +183,12 @@ describe('/api/plan POST', () => {
     await POST(post({ action: 'pick', id: ids.rest }));
     const [slot] = await todaySlots();
     await planRepo(requireDb()).setSlotStatus(slot.id, 'done');
-    expect((await POST(post({ action: 'pick', id: ids.explore }))).status).toBe(409);
-    expect((await POST(post({ action: 'unpick' }))).status).toBe(409);
+    const pick = await POST(post({ action: 'pick', id: ids.explore }));
+    expect(pick.status).toBe(409);
+    expect(await pick.json()).toEqual({ error: "today's pick is done" });
+    const unpick = await POST(post({ action: 'unpick' }));
+    expect(unpick.status).toBe(409);
+    expect(await unpick.json()).toEqual({ error: "today's pick is done; it cannot be removed" });
     expect(await todaySlots()).toHaveLength(1);
   });
 });
