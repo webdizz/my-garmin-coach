@@ -234,3 +234,89 @@ describe('weight spike window', () => {
     expect(c.max).toBe('easy');
   });
 });
+
+describe('ceilingFor sleep gate', () => {
+  const night = (sleepSeconds: number | null, alignmentStatus: string | null = 'ALIGNED') => ({
+    sleepSeconds,
+    alignmentStatus,
+  });
+
+  it('(a) caps at moderate and trims duration when sleep is 19799 s', () => {
+    const c = ceilingFor(base({ lastNight: night(19799) }));
+    expect(c.max).toBe('moderate');
+    expect(c.maxDurationS).toBe(2700);
+    expect(c.causes).toEqual(['short sleep last night']);
+    expect(c.reasons).toContainEqual({
+      metric: 'sleep_last_night',
+      from: ASOF,
+      to: ASOF,
+      value: 19799 / 3600,
+      unit: 'h',
+      n: 1,
+    });
+  });
+
+  it('(b) leaves the ceiling alone at exactly 19800 s', () => {
+    const c = ceilingFor(base({ lastNight: night(19800) }));
+    expect(c.max).toBe('hard');
+    expect(c.maxDurationS).toBeNull();
+    expect(c.causes).toEqual([]);
+  });
+
+  it('(c) caps at moderate for a BEHIND sleep window with enough sleep', () => {
+    const c = ceilingFor(base({ lastNight: night(28000, 'BEHIND') }));
+    expect(c.max).toBe('moderate');
+    expect(c.causes).toEqual(['sleep window behind']);
+    expect(c.maxDurationS).toBe(2700);
+  });
+
+  it('(d) adds no cap for ALIGNED, lowercase behind, or null status with enough sleep', () => {
+    for (const status of ['ALIGNED', 'behind', null]) {
+      const c = ceilingFor(base({ lastNight: night(28000, status) }));
+      expect(c.max).toBe('hard');
+      expect(c.causes).toEqual([]);
+      expect(c.maxDurationS).toBeNull();
+    }
+  });
+
+  it('(e) adds no cap when there is no sleep input, or sleep is null or 0 s', () => {
+    expect(ceilingFor(base()).causes).toEqual([]);
+    expect(ceilingFor(base({ lastNight: null })).causes).toEqual([]);
+    expect(ceilingFor(base({ lastNight: night(null) })).causes).toEqual([]);
+    const zero = ceilingFor(base({ lastNight: night(0) }));
+    expect(zero.max).toBe('hard');
+    expect(zero.causes).toEqual([]);
+  });
+
+  it('(f) reports both causes and a single moderate cap when short and behind', () => {
+    const c = ceilingFor(base({ lastNight: night(18000, 'BEHIND') }));
+    expect(c.max).toBe('moderate');
+    expect(c.causes).toEqual(['short sleep last night', 'sleep window behind']);
+    expect(c.causes.filter((x) => x === 'short sleep last night')).toHaveLength(1);
+  });
+
+  it('(g) never raises the duration above an existing easy cap', () => {
+    const shortLowMedian = ceilingFor(
+      base({
+        readiness: ready('take it easy'),
+        medianEasyDurationS: 1800,
+        lastNight: night(18000),
+      })
+    );
+    expect(shortLowMedian.max).toBe('easy');
+    expect(shortLowMedian.maxDurationS).toBe(1800);
+
+    const shortHighMedian = ceilingFor(
+      base({
+        readiness: ready('take it easy'),
+        medianEasyDurationS: 5400,
+        lastNight: night(18000),
+      })
+    );
+    expect(shortHighMedian.maxDurationS).toBe(2700);
+  });
+
+  it('(h) never sets impactFlush', () => {
+    expect(ceilingFor(base({ lastNight: night(18000, 'BEHIND') })).impactFlush).toBe(false);
+  });
+});

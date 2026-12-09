@@ -28,6 +28,18 @@ export const CEILING_CONFIG = {
   weightWindowDays: 7,
   /** Minimum number of prior-window morning weights needed before the spike rule can fire. */
   weightMinReadings: 3,
+  /**
+   * Sleep shorter than this many seconds caps the ceiling at moderate (GC-51). Strictly below:
+   * exactly this value does not fire. 19800 s is 5h30m.
+   */
+  sleepShortS: 19800,
+  /**
+   * Garmin `sleepAlignment.status` value that marks the sleep window as late (GC-51). This is the
+   * payload value from GC-47, not the localised UI label.
+   */
+  sleepLateStatus: 'BEHIND',
+  /** Max session duration, in seconds, while the sleep gate is active (GC-51). */
+  sleepMaxDurationS: 45 * 60,
   /** Easy/rest duration cap when the user has no easy history yet. */
   defaultEasyDurationS: 45 * 60,
   clinicianHint: 'If this continues past a week, talk to a clinician.',
@@ -47,6 +59,14 @@ export interface RecentSession {
   kind?: 'run' | 'other';
 }
 
+/** Last night's sleep, from the `sleep_night` row dated `asOf`. Missing data means no cap. */
+interface LastNightSleep {
+  /** Total sleep in seconds. `null` or `0` means no data (Garmin returns empty fields when none). */
+  sleepSeconds: number | null;
+  /** Garmin `sleepAlignment.status`, e.g. `ALIGNED` or `BEHIND`. `null` when unknown. */
+  alignmentStatus: string | null;
+}
+
 export interface CeilingInput {
   asOf: string;
   readiness: ReadinessResult;
@@ -60,6 +80,8 @@ export interface CeilingInput {
    * Today's value is compared with the minimum of the prior 7 days (GC-50).
    */
   morningWeights?: DailyPoint[];
+  /** Last night's sleep (GC-51). Optional; `null` or missing means no sleep cap. */
+  lastNight?: LastNightSleep | null;
 }
 
 export interface Ceiling {
@@ -123,6 +145,21 @@ function readinessCap(
     default:
       return { cap: 'rest', cause: 'readiness rest', evidence };
   }
+}
+
+/**
+ * Sleep gate (GC-51). `short` is the sleep in seconds when it is positive and below `sleepShortS`,
+ * else `null`. `late` is true when the alignment status is exactly `sleepLateStatus`.
+ */
+function sleepGate(lastNight: LastNightSleep | null | undefined): {
+  short: number | null;
+  late: boolean;
+} {
+  const seconds = lastNight?.sleepSeconds ?? null;
+  const short =
+    seconds !== null && seconds > 0 && seconds < CEILING_CONFIG.sleepShortS ? seconds : null;
+  const late = lastNight?.alignmentStatus === CEILING_CONFIG.sleepLateStatus;
+  return { short, late };
 }
 
 /**
@@ -198,6 +235,20 @@ export function ceilingFor(input: CeilingInput): Ceiling {
   }
   const impactFlush = streakFlush || spike !== null;
 
+  const sleep = sleepGate(input.lastNight);
+  const sleepFired = sleep.short !== null || sleep.late;
+  if (sleepFired) {
+    max = lower(max, 'moderate');
+    if (sleep.short !== null) {
+      causes.push('short sleep last night');
+      reasons.push(ev('sleep_last_night', asOf, asOf, sleep.short / 3600, 'h', 1));
+    }
+    if (sleep.late) {
+      causes.push('sleep window behind');
+      reasons.push(ev('sleep_alignment_behind', asOf, asOf, 1, 'flag', 1));
+    }
+  }
+
   const yesterday = addDays(asOf, -1);
   const impactYesterday = impactCadence(input.recent, yesterday);
   if (impactYesterday !== null) {
@@ -209,6 +260,9 @@ export function ceilingFor(input: CeilingInput): Ceiling {
   let maxDurationS: number | null = null;
   if (max === 'rest' || max === 'easy') {
     maxDurationS = input.medianEasyDurationS ?? CEILING_CONFIG.defaultEasyDurationS;
+  }
+  if (sleepFired) {
+    maxDurationS = Math.min(maxDurationS ?? Infinity, CEILING_CONFIG.sleepMaxDurationS);
   }
 
   const result: Ceiling = { max, maxDurationS, causes, reasons, alert, impactFlush };
