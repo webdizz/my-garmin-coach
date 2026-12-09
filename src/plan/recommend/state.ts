@@ -18,7 +18,7 @@ import { todayOptions, weatherPlan, type TodayOption } from './options';
 import type { DayWeather, WeatherContext } from './weather';
 
 /** A stored forecast older than this is treated as missing (GC-15). */
-export const WEATHER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const WEATHER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Look-back for the workout library, in local days ending today. */
 const LIBRARY_DAYS = 365;
