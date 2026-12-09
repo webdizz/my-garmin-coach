@@ -1,5 +1,7 @@
 import { addDays, daysBetween, lastDays } from '../dates';
 
+// Synthetic calendar days only.
+
 describe('dates', () => {
   it('crosses month and year boundaries', () => {
     expect(addDays('2026-01-31', 1)).toBe('2026-02-01');
@@ -31,5 +33,20 @@ describe('dates', () => {
     expect(() => addDays('2026-02-30', 1)).toThrow(/Invalid day: 2026-02-30/);
     expect(() => addDays('2026-04-31', 1)).toThrow(RangeError);
     expect(() => addDays('2025-02-29', 1)).toThrow(RangeError);
+  });
+
+  it('rejects a year that Date.UTC would move (years 0-99 map to 1900+)', () => {
+    expect(() => addDays('0050-01-01', 1)).toThrow(/Invalid day: 0050-01-01/);
+    expect(() => daysBetween('0050-01-01', '2026-01-01')).toThrow(RangeError);
+  });
+
+  it('rejects an invalid day on either side of daysBetween and as the end of lastDays', () => {
+    expect(() => daysBetween('2026-02-30', '2026-03-01')).toThrow(/Invalid day: 2026-02-30/);
+    expect(() => daysBetween('2026-03-01', '2026-02-30')).toThrow(/Invalid day: 2026-02-30/);
+    expect(() => lastDays('2026-02-30', 2)).toThrow(/Invalid day: 2026-02-30/);
+  });
+
+  it('a window of zero days is empty', () => {
+    expect(lastDays('2026-01-02', 0)).toEqual([]);
   });
 });
