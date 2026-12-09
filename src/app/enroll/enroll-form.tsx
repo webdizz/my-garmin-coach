@@ -27,6 +27,7 @@ export function EnrollForm() {
       setState('error');
       return;
     }
+    // Stryker disable next-line StringLiteral: equivalent; browsers ignore the title argument
     window.history.replaceState(null, '', window.location.pathname);
     router.replace('/');
     router.refresh();
