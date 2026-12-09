@@ -65,6 +65,7 @@ export function lineGeometry(data: readonly (number | null)[], opts: LineOpts = 
   const gridY = [0, 1, 2, 3].map((k) => PAD + (k * (CHART_H - 2 * PAD)) / 3);
 
   // The end dot sits on the last present value; with no present values there is no dot.
+  // Stryker disable next-line ArithmeticOperator: equivalent; x() ignores the index for 0 or 1 points
   const endIndex = runs.length ? runs[runs.length - 1][runs[runs.length - 1].length - 1].i : n - 1;
   const endValue = runs.length ? runs[runs.length - 1][runs[runs.length - 1].length - 1].v : null;
 

@@ -49,6 +49,7 @@ export function localDayIn(now: Date, timeZone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(now);
+  // Stryker disable next-line StringLiteral: equivalent; en-GB date parts always include year, month and day
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }

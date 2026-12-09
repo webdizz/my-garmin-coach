@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'forbidden' }, { status: 403 });
   }
 
+  // Stryker disable next-line ArrowFunction: equivalent; undefined and null both fail the guard below
   const body: unknown = await request.json().catch(() => null);
   if (body === null || typeof body !== 'object') return bad('body must be a JSON object');
   const input = body as Record<string, unknown>;
