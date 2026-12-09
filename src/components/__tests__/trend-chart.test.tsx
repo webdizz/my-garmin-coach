@@ -1,3 +1,4 @@
+/** @jest-environment jsdom */
 import { cloneElement, type ReactElement } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { TrendChart } from '../trend-chart';
