@@ -31,10 +31,11 @@ const MONTHS = [
 
 export function weekRangeLabel(weekStart: string): string {
   const end = addDays(weekStart, 6);
-  const [sy, sm, sd] = weekStart.split('-').map(Number) as [number, number, number];
+  const [, sm, sd] = weekStart.split('-').map(Number) as [number, number, number];
   const [ey, em, ed] = end.split('-').map(Number) as [number, number, number];
   const start = `${sd}`;
   const endPart = `${ed} ${MONTHS[em - 1]} ${ey}`;
-  if (sm === em && sy === ey) return `${start} – ${endPart}`;
+  // A 7-day span cannot stay in one month while crossing a year, so the month check is enough.
+  if (sm === em) return `${start} – ${endPart}`;
   return `${start} ${MONTHS[sm - 1]} – ${endPart}`;
 }

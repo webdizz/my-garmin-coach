@@ -254,11 +254,75 @@ describe('buildLibrary', () => {
   });
 
   it('rejects an invalid asOf', () => {
-    expect(() => buildLibrary([], '2030-02-30')).toThrow();
+    expect(() => buildLibrary([], '2030-02-30')).toThrow('asOf is not a real date');
+    expect(() => buildLibrary([], '2030-6-30')).toThrow('asOf must be YYYY-MM-DD');
+  });
+
+  it('includes activities dated exactly on asOf and on the first day of the window', () => {
+    const lib = buildLibrary(
+      [
+        row({ garminId: '1', date: asOf }),
+        row({ garminId: '2', date: asOf }),
+        row({ garminId: '3', date: '2029-07-01', teLabel: 'RECOVERY' }),
+        row({ garminId: '4', date: '2029-07-01', teLabel: 'RECOVERY' }),
+      ],
+      asOf
+    );
+    expect(lib.map((t) => [t.lastDone, t.count])).toEqual([
+      [asOf, 2],
+      ['2029-07-01', 2],
+    ]);
+  });
+
+  it('excludes the day before the window start', () => {
+    const lib = buildLibrary(
+      [row({ garminId: '1', date: '2029-06-30' }), row({ garminId: '2', date: '2029-06-30' })],
+      asOf
+    );
+    expect(lib).toEqual([]);
+  });
+
+  it('skips each invalid row even when it matches a valid group', () => {
+    // Short valid rows, so a zero-second row lands in the same `short` group.
+    const valid = [row({ garminId: 'v1', durationS: 1200 }), row({ garminId: 'v2', durationS: 1200 })];
+    const invalid: Partial<ActivityRow>[] = [
+      { date: null },
+      { durationS: null },
+      { durationS: 0 },
+      { typeKey: null },
+      { teAerobic: null, teAnaerobic: null, teLabel: null },
+    ];
+    for (const over of invalid) {
+      const lib = buildLibrary([...valid, row({ garminId: 'x', ...over })], asOf);
+      expect(lib).toHaveLength(1);
+      expect(lib[0]?.count).toBe(2);
+    }
+  });
+
+  it('takes the median of an unsorted group of five', () => {
+    const acts = [1500, 300, 900, 1200, 600].map((durationS, i) =>
+      row({ garminId: `${i}`, durationS })
+    );
+    expect(buildLibrary(acts, asOf)[0]?.medianDurationS).toBe(900);
+  });
+
+  it('sorts before taking the median of an odd, unsorted group', () => {
+    const acts = [3000, 2400, 2700].map((durationS, i) => row({ garminId: `${i}`, durationS }));
+    expect(buildLibrary(acts, asOf)[0]?.medianDurationS).toBe(2700);
   });
 });
 
 describe('formatDuration and templateLabel', () => {
+  it('keeps minutes at exactly 90 and switches to hours only above it', () => {
+    expect(formatDuration(90 * 60)).toBe('90 min');
+    expect(formatDuration(90 * 60 + 30)).toBe('1.5 h');
+  });
+
+  it('turns underscores in a family key into spaces', () => {
+    expect(templateLabel(tpl({ family: 'open_water' }))).toBe('Easy open water · 45 min');
+    expect(templateLabel(tpl({ family: 'swim' }))).toBe('Easy swim · 45 min');
+  });
+
   it('rounds minutes to the nearest 5 and switches to hours above 90 min', () => {
     expect(formatDuration(2700)).toBe('45 min');
     expect(formatDuration(2480)).toBe('40 min');

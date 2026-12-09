@@ -1,17 +1,6 @@
 import type { DurationBucket } from './classify';
 import type { Template } from './library';
 
-/** Only families `sportFamily` can emit (see sport.ts). Anything else gets the generic formatter. */
-const FAMILY_LABEL: Readonly<Record<string, string>> = {
-  run: 'Run',
-  ride: 'Ride',
-  swim: 'Swim',
-  strength: 'Strength',
-  walk: 'Walk',
-  mobility: 'Mobility',
-  other: 'Other',
-};
-
 const INTENSITY_LABEL = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' } as const;
 
 /** "Short" and "Long" get a word, "medium" stays bare. Reads as "Short easy run · 25 min". */
@@ -20,11 +9,6 @@ const BUCKET_LABEL: Readonly<Record<DurationBucket, string>> = {
   medium: '',
   long: 'Long',
 };
-
-/** Raw family key as a label, e.g. `open_water` -> `Open water`. */
-function familyName(family: string): string {
-  return FAMILY_LABEL[family] ?? family.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-}
 
 /** Minutes rounded to the nearest 5, or hours with one decimal once over 90 min. */
 export function formatDuration(seconds: number): string {
@@ -45,7 +29,8 @@ function teLabelWords(teLabel: string): string {
 function baseLabel(t: Template): string {
   const intensity = INTENSITY_LABEL[t.intensity];
   const bucketWord = BUCKET_LABEL[t.bucket];
-  const family = familyName(t.family).toLowerCase();
+  // Family keys are lower-case with `_` between words, e.g. `open_water` -> `open water`.
+  const family = t.family.replace(/_/g, ' ').toLowerCase();
   const head = bucketWord
     ? `${bucketWord} ${intensity.toLowerCase()} ${family}`
     : `${intensity} ${family}`;
@@ -67,33 +52,27 @@ export function templateLabel(t: Template): string {
  * Order of the input decides the numbering, so pass the list in the order it is shown.
  */
 export function templateLabels(templates: readonly Template[]): Map<string, string> {
-  const base = new Map(templates.map((t) => [t.key, baseLabel(t)]));
-  const countOf = (texts: Map<string, string>) => {
-    const counts = new Map<string, number>();
-    for (const text of texts.values()) counts.set(text, (counts.get(text) ?? 0) + 1);
-    return counts;
-  };
+  const baseTexts = templates.map((t) => ({ key: t.key, teLabel: t.teLabel, text: baseLabel(t) }));
+  const baseCounts = countOf(baseTexts.map((b) => b.text));
+  const withTe = baseTexts.map((b) => {
+    const needsTe = (baseCounts.get(b.text) ?? 0) > 1 && b.teLabel !== null;
+    const text = needsTe ? `${b.text} (${teLabelWords(b.teLabel as string)})` : b.text;
+    return { key: b.key, text };
+  });
 
-  const withTe = new Map<string, string>();
-  const baseCounts = countOf(base);
-  for (const t of templates) {
-    const text = base.get(t.key) ?? '';
-    const needsTe = (baseCounts.get(text) ?? 0) > 1 && t.teLabel !== null;
-    withTe.set(t.key, needsTe ? `${text} (${teLabelWords(t.teLabel as string)})` : text);
-  }
-
-  const teCounts = countOf(withTe);
+  // Numbering by first occurrence: a text seen once keeps its plain form, repeats get `#n`.
   const seen = new Map<string, number>();
   const result = new Map<string, string>();
-  for (const t of templates) {
-    const text = withTe.get(t.key) ?? '';
-    if ((teCounts.get(text) ?? 0) <= 1) {
-      result.set(t.key, text);
-      continue;
-    }
+  for (const { key, text } of withTe) {
     const n = (seen.get(text) ?? 0) + 1;
     seen.set(text, n);
-    result.set(t.key, n === 1 ? text : `${text} #${n}`);
+    result.set(key, n === 1 ? text : `${text} #${n}`);
   }
   return result;
+}
+
+function countOf(texts: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const text of texts) counts.set(text, (counts.get(text) ?? 0) + 1);
+  return counts;
 }

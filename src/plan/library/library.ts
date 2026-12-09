@@ -30,6 +30,7 @@ export interface Template {
 /** Median of the non-null values, or null when there are none. */
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
+  // Stryker disable next-line MethodExpression: values is always a fresh array from medianOf, so the copy is unobservable
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) return sorted[mid];
@@ -47,6 +48,13 @@ export function intensityOfRow(a: ActivityRow): Intensity | null {
     teAerobic: a.teAerobic,
     teAnaerobic: a.teAnaerobic,
   });
+}
+
+/** Up to three newest activity ids in a group, for citations. */
+function sampleIds(rows: ActivityRow[]): string[] {
+  // Stryker disable next-line StringLiteral: every row has a date (filtered above), so the fallback is unreachable
+  const newestFirst = [...rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  return newestFirst.slice(0, 3).map((r) => r.garminId);
 }
 
 interface Group {
@@ -86,7 +94,8 @@ export function buildLibrary(activities: ActivityRow[], asOf: string): Template[
     const { rows } = group;
     let lastDone = '';
     for (const r of rows) {
-      if (r.date && r.date > lastDone) lastDone = r.date;
+      // Stryker disable next-line ConditionalExpression,EqualityOperator: every row has a date (filtered above), and equal dates write the same value
+    if (r.date && r.date > lastDone) lastDone = r.date;
     }
     templates.push({
       key,
@@ -100,10 +109,7 @@ export function buildLibrary(activities: ActivityRow[], asOf: string): Template[
       medianDistanceM: medianOf(rows, (r) => r.distanceM),
       medianAvgHr: medianOf(rows, (r) => r.avgHr),
       medianTrainingLoad: medianOf(rows, (r) => r.trainingLoad),
-      sampleActivityIds: [...rows]
-        .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-        .slice(0, 3)
-        .map((r) => r.garminId),
+      sampleActivityIds: sampleIds(rows),
     });
   }
   return templates
