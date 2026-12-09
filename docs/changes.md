@@ -17,7 +17,7 @@ open the entry for the area you are touching.
 
 - Weight is grams everywhere (`latestWeight.weight`, `morningWeightG`, `weightSpikeG`). Divide by 1000 only for display.
 - Morning rule: the earliest reading whose London hour is before 12:00 (`Europe/London`, hard-coded, not read from settings). A reading at or after 12:00 London is not morning, so a day with only such readings has no `morningWeightG`.
-- `includeAll=true` only returns per-reading entries. Days synced before this change have no per-reading data, so older days need a re-sync to backfill `morningWeightG`.
+- `includeAll=true` adds per-reading entries (`allWeightMetrics`) to each day; the daily summary fields are unchanged. Days synced before this change have no per-reading data, so re-sync the older date range to backfill `morningWeightG`.
 - The minimum is over the prior 7 days (today excluded). Fewer than 3 prior readings means no spike check. Missing today means no cap.
 
 ## GC-32: Coach schema (threads, messages, FTS, memory, attachments)
