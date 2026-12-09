@@ -19,7 +19,9 @@ function input(opts: {
       (opts.sleepHours ?? []).map((h) => h * 3600)
     ),
     loadRatio: opts.loadRatio ?? null,
-    loadEvidence: [{ metric: 'acute_load', from: '2026-05-19', to: ASOF, value: 100, unit: 'load', n: 7 }],
+    loadEvidence: [
+      { metric: 'acute_load', from: '2026-05-19', to: ASOF, value: 100, unit: 'load', n: 7 },
+    ],
   };
 }
 
@@ -42,7 +44,14 @@ describe('rhr_up signal object', () => {
         baseline: 54,
         evidence: [
           { metric: 'rhr', from: '2026-05-21', to: ASOF, value: 57, unit: 'bpm', n: 5 },
-          { metric: 'rhr_baseline', from: '2026-05-14', to: '2026-05-20', value: 54, unit: 'bpm', n: 7 },
+          {
+            metric: 'rhr_baseline',
+            from: '2026-05-14',
+            to: '2026-05-20',
+            value: 54,
+            unit: 'bpm',
+            n: 7,
+          },
         ],
         note: `Resting HR was at least 3 bpm above your 7-day baseline on 3 of the last 5 days. ${INFORMATIONAL_NOTE}`,
       },
@@ -61,7 +70,14 @@ describe('hrv_down signal object', () => {
         baseline: 50,
         evidence: [
           { metric: 'hrv', from: '2026-05-23', to: ASOF, value: 45, unit: 'ms', n: 3 },
-          { metric: 'hrv_baseline', from: '2026-05-16', to: '2026-05-22', value: 50, unit: 'ms', n: 7 },
+          {
+            metric: 'hrv_baseline',
+            from: '2026-05-16',
+            to: '2026-05-22',
+            value: 50,
+            unit: 'ms',
+            n: 7,
+          },
         ],
         note: `HRV was at least 10% under your 7-day baseline for 3 days in a row. ${INFORMATIONAL_NOTE}`,
       },
@@ -80,9 +96,23 @@ describe('combined signal object', () => {
       baseline: 54,
       evidence: [
         { metric: 'rhr', from: '2026-05-21', to: ASOF, value: 57, unit: 'bpm', n: 5 },
-        { metric: 'rhr_baseline', from: '2026-05-14', to: '2026-05-20', value: 54, unit: 'bpm', n: 7 },
+        {
+          metric: 'rhr_baseline',
+          from: '2026-05-14',
+          to: '2026-05-20',
+          value: 54,
+          unit: 'bpm',
+          n: 7,
+        },
         { metric: 'hrv', from: '2026-05-23', to: ASOF, value: 45, unit: 'ms', n: 3 },
-        { metric: 'hrv_baseline', from: '2026-05-16', to: '2026-05-22', value: 50, unit: 'ms', n: 7 },
+        {
+          metric: 'hrv_baseline',
+          from: '2026-05-16',
+          to: '2026-05-22',
+          value: 50,
+          unit: 'ms',
+          n: 7,
+        },
       ],
       note: `Resting HR is up while HRV is down. This often reflects fatigue or poor sleep. ${INFORMATIONAL_NOTE}`,
     });
@@ -98,7 +128,9 @@ describe('load_spike signal object', () => {
         severity: 'watch',
         value: 2,
         baseline: null,
-        evidence: [{ metric: 'acute_load', from: '2026-05-19', to: ASOF, value: 100, unit: 'load', n: 7 }],
+        evidence: [
+          { metric: 'acute_load', from: '2026-05-19', to: ASOF, value: 100, unit: 'load', n: 7 },
+        ],
         note: `Acute load is 2.00 times your chronic load. Consider easing off. ${INFORMATIONAL_NOTE}`,
       },
     ]);
@@ -114,7 +146,9 @@ describe('sleep_short signal object', () => {
         severity: 'info',
         value: 5,
         baseline: null,
-        evidence: [{ metric: 'sleep_hours', from: '2026-05-23', to: ASOF, value: 5, unit: 'h', n: 3 }],
+        evidence: [
+          { metric: 'sleep_hours', from: '2026-05-23', to: ASOF, value: 5, unit: 'h', n: 3 },
+        ],
         note: 'Average sleep over the last 3 nights was under 6 h.',
       },
     ]);
@@ -130,6 +164,15 @@ describe('sleep_short signal object', () => {
 
 describe('no signals on quiet data', () => {
   it('returns an empty list when nothing is elevated, low or short', () => {
-    expect(signals(input({ rhr: [54, 54, 54, 54, 54], hrv: [50, 50, 50, 50, 50], sleepHours: [8, 8, 8], loadRatio: 1 }))).toEqual([]);
+    expect(
+      signals(
+        input({
+          rhr: [54, 54, 54, 54, 54],
+          hrv: [50, 50, 50, 50, 50],
+          sleepHours: [8, 8, 8],
+          loadRatio: 1,
+        })
+      )
+    ).toEqual([]);
   });
 });

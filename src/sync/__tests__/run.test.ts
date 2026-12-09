@@ -182,7 +182,9 @@ describe('sync service: run window', () => {
       days: 3,
     });
     expect(out).toMatchObject({ status: 'success' });
-    const rows = await db.$client.execute("select kind from raw_json where kind in ('sleep','stress')");
+    const rows = await db.$client.execute(
+      "select kind from raw_json where kind in ('sleep','stress')"
+    );
     expect(rows.rows.map((r) => r.kind).sort()).toEqual(['sleep', 'stress']);
     const all = await db.$client.execute('select count(*) c from raw_json');
     expect(out?.stored).toBe(Number(all.rows[0].c));
@@ -250,8 +252,6 @@ describe('sync service: logs', () => {
       retry: fast,
     }).run('manual', { days: 3 });
     expect(messages(error)).toEqual([`[sync] run ${out?.runId} (manual) error: ${out?.error}`]);
-    expect(messages(info)).toEqual([
-      `[sync] run ${out?.runId} (manual) started: last 3 days`,
-    ]);
+    expect(messages(info)).toEqual([`[sync] run ${out?.runId} (manual) started: last 3 days`]);
   });
 });

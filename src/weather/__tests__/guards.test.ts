@@ -158,7 +158,8 @@ describe('refreshWeather: place changed in flight', () => {
       wind_speed_10m_max: [14],
     },
   };
-  const okResponse = () => ({ ok: true, status: 200, json: async () => BODY }) as unknown as Response;
+  const okResponse = () =>
+    ({ ok: true, status: 200, json: async () => BODY }) as unknown as Response;
 
   it('skips when only the longitude changed while the request was in flight', async () => {
     const db = await createTestDb();

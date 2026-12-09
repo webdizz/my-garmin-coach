@@ -85,7 +85,14 @@ describe('readiness component evidence', () => {
     expect(rhr).toMatchObject({ name: 'rhr', value: 56, baseline: 54, weight: 0.25 });
     expect(rhr?.evidence).toEqual([
       { metric: 'rhr', from: ASOF, to: ASOF, value: 56, unit: 'bpm', n: 1 },
-      { metric: 'rhr_baseline', from: '2026-05-14', to: '2026-05-20', value: 54, unit: 'bpm', n: 7 },
+      {
+        metric: 'rhr_baseline',
+        from: '2026-05-14',
+        to: '2026-05-20',
+        value: 54,
+        unit: 'bpm',
+        n: 7,
+      },
     ]);
   });
 

@@ -1,13 +1,22 @@
 /** @jest-environment node */
 // Synthetic data only. Every endpoint path, the token timing and the Retry-After parsing are pinned here.
-import { createGarminClient, formatDay, GarminApiError, GarminKeyInvalidError, type FetchLike } from '../client';
+import {
+  createGarminClient,
+  formatDay,
+  GarminApiError,
+  GarminKeyInvalidError,
+  type FetchLike,
+} from '../client';
 
 const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token';
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
 
 /** Every data call answers `{}`; the token call answers a JWT-like string. Records the request. */
 function recordingFetch(data: () => Response = () => json({})) {
@@ -118,7 +127,8 @@ describe('token lifetime', () => {
 
 describe('Retry-After on a 429', () => {
   const rateLimited = async (retryAfter: string | null, nowMs = Date.UTC(2026, 0, 1)) => {
-    const headers: Record<string, string> = retryAfter === null ? {} : { 'Retry-After': retryAfter };
+    const headers: Record<string, string> =
+      retryAfter === null ? {} : { 'Retry-After': retryAfter };
     const { fetch } = recordingFetch(() => new Response('', { status: 429, headers }));
     const client = createGarminClient({ apiKey: 'k', fetch, now: () => nowMs });
     const err = await client.heartRateZones().catch((e: unknown) => e);

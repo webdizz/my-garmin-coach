@@ -69,7 +69,6 @@ describe('projectDays: what gets counted as written', () => {
     const result = await projectDays(db, [DAY]);
     expect(result).toEqual({ written: 0, skipped: 0, failedDays: 1 });
   });
-
 });
 
 describe('dayRange messages', () => {

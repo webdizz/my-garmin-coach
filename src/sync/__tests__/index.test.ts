@@ -14,7 +14,9 @@ type SchedulerOpts = { run: () => Promise<void>; onError: (e: unknown) => void }
 
 const interruptRunning = jest.fn(async () => undefined);
 const lastSuccess = jest.fn(async () => undefined);
-const keyInvalidStreak = jest.fn(async (): Promise<{ count: number; lastAt?: Date }> => ({ count: 0 }));
+const keyInvalidStreak = jest.fn(async (): Promise<{ count: number; lastAt?: Date }> => ({
+  count: 0,
+}));
 const createSyncService = jest.fn((): FakeService => ({
   run: jest.fn(async () => null),
   isRunning: () => false,

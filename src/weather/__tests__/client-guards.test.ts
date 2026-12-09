@@ -1,7 +1,13 @@
 /** @jest-environment node */
 jest.mock('server-only', () => ({}));
 
-import { WeatherFetchError, fetchForecast, forecastUrl, parseForecast, WEATHER_HOST } from '../client';
+import {
+  WeatherFetchError,
+  fetchForecast,
+  forecastUrl,
+  parseForecast,
+  WEATHER_HOST,
+} from '../client';
 
 // Synthetic data only. Values are invented; the shape follows the Open-Meteo daily block.
 const LOC = { lat: 50.4, lon: 30.5, label: 'Home' };
@@ -76,14 +82,17 @@ describe('forecast body validation', () => {
     );
   });
 
-  it.each(['temperature_2m_max', 'temperature_2m_min', 'precipitation_sum', 'precipitation_probability_max', 'wind_speed_10m_max'])(
-    'a non-list %s is rejected by name',
-    (field) => {
-      expect(() => parseForecast({ daily: { ...DAILY, [field]: 'nope' } })).toThrow(
-        new WeatherFetchError(`${field} is not a list of numbers`)
-      );
-    }
-  );
+  it.each([
+    'temperature_2m_max',
+    'temperature_2m_min',
+    'precipitation_sum',
+    'precipitation_probability_max',
+    'wind_speed_10m_max',
+  ])('a non-list %s is rejected by name', (field) => {
+    expect(() => parseForecast({ daily: { ...DAILY, [field]: 'nope' } })).toThrow(
+      new WeatherFetchError(`${field} is not a list of numbers`)
+    );
+  });
 
   it('rejects an infinite number in a numeric list', () => {
     expect(() => parseForecast({ daily: { ...DAILY, wind_speed_10m_max: [Infinity, 1] } })).toThrow(
@@ -147,7 +156,10 @@ describe('forecast body validation', () => {
 
 describe('timezone', () => {
   it('returns the place timezone from a valid IANA name', async () => {
-    const out = await fetchForecast(LOC, jest.fn(async () => okResponse(BODY)));
+    const out = await fetchForecast(
+      LOC,
+      jest.fn(async () => okResponse(BODY))
+    );
     expect(out.timezone).toBe('Europe/Kyiv');
   });
 
@@ -156,9 +168,12 @@ describe('timezone', () => {
     ['an unknown zone', { timezone: 'Not/AZone', daily: DAILY }],
     ['missing', { daily: DAILY }],
   ])('rejects a body with %s timezone', async (_label, body) => {
-    await expect(fetchForecast(LOC, jest.fn(async () => okResponse(body)))).rejects.toThrow(
-      new WeatherFetchError('timezone missing')
-    );
+    await expect(
+      fetchForecast(
+        LOC,
+        jest.fn(async () => okResponse(body))
+      )
+    ).rejects.toThrow(new WeatherFetchError('timezone missing'));
   });
 });
 

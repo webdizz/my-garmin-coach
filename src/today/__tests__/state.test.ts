@@ -159,7 +159,9 @@ describe('getTodayState: chart, band and labels', () => {
     const later = await createTestDb();
     await vo2maxRepo(later).upsert(day(-29), { vo2Max: 50, sport: 'generic' });
     await vo2maxRepo(later).upsert(day(-5), { vo2Max: 52, sport: 'generic' });
-    expect((await getTodayState(later, { running: false, now: NOW })).tiles.vo2max.delta30d).toBeNull();
+    expect(
+      (await getTodayState(later, { running: false, now: NOW })).tiles.vo2max.delta30d
+    ).toBeNull();
   });
 
   it('the VO₂max tile reads the preferred sport only (running before generic)', async () => {
