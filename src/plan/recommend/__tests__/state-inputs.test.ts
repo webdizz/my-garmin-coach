@@ -250,4 +250,25 @@ describe('yesterday’s family', () => {
     const library = state.options.filter((o) => o.source === 'library').map((o) => o.id);
     expect(library).toEqual(['ride|easy|medium|-', 'run|easy|medium|-']);
   });
+
+  it('on a day where the unweighted pick would be a swim, a wet day still gets an indoor idea', async () => {
+    const db = await createTestDb();
+    const later = new Date(2030, 2, 12, 9, 0, 0);
+    await settingsRepo(db).set('weather.location', { lat: 51.5, lon: -0.1, label: 'Testville' });
+    await weatherDayRepo(db).upsert([
+      {
+        date: '2030-03-12',
+        tempMinC: 8,
+        tempMaxC: 12,
+        precipMm: 20,
+        precipProbPct: 90,
+        windMaxKph: 20,
+        fetchedAt: later,
+      },
+    ]);
+    const explore = (await getTodayOptions(db, { now: later })).options.find(
+      (o) => o.source === 'explore'
+    );
+    expect(['mobility', 'strength']).toContain(explore?.family);
+  });
 });
