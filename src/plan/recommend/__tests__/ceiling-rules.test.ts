@@ -1,11 +1,6 @@
 import { ceilingFor, type CeilingInput, type RecentSession } from '../ceiling';
 import type { DailyPoint } from '@/metrics/types';
-import type {
-  LoadResult,
-  ReadinessComponent,
-  ReadinessResult,
-  Signal,
-} from '@/metrics/types';
+import type { LoadResult, ReadinessComponent, ReadinessResult, Signal } from '@/metrics/types';
 
 // Synthetic inputs only. Pins the exact causes and evidence each ceiling rule writes.
 const ASOF = '2030-03-10';

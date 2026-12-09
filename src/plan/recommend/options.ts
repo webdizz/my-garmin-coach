@@ -218,14 +218,12 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
   };
 
   const labels = templateLabels(input.library);
-  const candidates: Candidate[] =
-    ceiling.max === 'rest'
-      ? []
-      : input.library
-          .filter((t) => levelRank(t.intensity) <= levelRank(ceiling.max))
-          .filter((t) => !(ceiling.impactFlush && t.family === 'run'))
-          .map((t) => ({ template: t, durationS: clampDuration(t.medianDurationS, ceiling) }))
-          .sort((a, b) => rankCompare(a, b, ctx));
+  // A rest ceiling ranks below every intensity, so the level filter already leaves nothing.
+  const candidates: Candidate[] = input.library
+    .filter((t) => levelRank(t.intensity) <= levelRank(ceiling.max))
+    .filter((t) => !(ceiling.impactFlush && t.family === 'run'))
+    .map((t) => ({ template: t, durationS: clampDuration(t.medianDurationS, ceiling) }))
+    .sort((a, b) => rankCompare(a, b, ctx));
 
   const libraryOptions: TodayOption[] = candidates.slice(0, LIBRARY_OPTION_LIMIT).map((c) => {
     const t = c.template;
