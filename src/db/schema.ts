@@ -140,6 +140,8 @@ export const sleepNight = sqliteTable('sleep_night', {
   remSeconds: integer(),
   awakeSeconds: integer(),
   score: integer(),
+  /** Garmin sleep-window alignment from `sleepAlignment.status` (e.g. `ALIGNED`, `BEHIND`). Null when absent. */
+  alignmentStatus: text(),
 });
 
 /** VO₂max reading for a day. Garmin only returns days where the value changed. */

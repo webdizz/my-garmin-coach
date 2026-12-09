@@ -1,0 +1,1 @@
+ALTER TABLE `sleep_night` ADD `alignmentStatus` text;

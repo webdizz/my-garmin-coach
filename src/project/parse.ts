@@ -29,6 +29,7 @@ export interface SleepPatch {
   remSeconds: number | null;
   awakeSeconds: number | null;
   score: number | null;
+  alignmentStatus: string | null;
 }
 
 export function parseSleep(payload: unknown): SleepPatch | null {
@@ -44,6 +45,7 @@ export function parseSleep(payload: unknown): SleepPatch | null {
     remSeconds: num(p.remSleepSeconds),
     awakeSeconds: num(p.awakeSleepSeconds),
     score: num(overall?.value),
+    alignmentStatus: str(asObject(p.sleepAlignment)?.status),
   };
 }
 

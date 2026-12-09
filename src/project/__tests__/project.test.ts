@@ -57,6 +57,22 @@ describe('projectDays', () => {
     expect(await activityRepo(db).range(DAY, DAY)).toHaveLength(1);
   });
 
+  it('stores sleepAlignment.status on the sleep row (GC-51)', async () => {
+    const db = await createTestDb();
+    await seed(db, 'sleep', { sleepTimeSeconds: 25200, sleepAlignment: { status: 'ALIGNED' } });
+    await projectDays(db, [DAY]);
+    expect((await sleepNightRepo(db).get(DAY))?.alignmentStatus).toBe('ALIGNED');
+  });
+
+  it('leaves alignmentStatus null when the payload has no sleepAlignment (GC-51)', async () => {
+    const db = await createTestDb();
+    await seed(db, 'sleep', { sleepTimeSeconds: 25200 });
+    const result = await projectDays(db, [DAY]);
+    expect(result.skipped).toBe(0);
+    expect((await sleepNightRepo(db).get(DAY))?.alignmentStatus).toBeNull();
+    expect((await sleepNightRepo(db).get(DAY))?.sleepSeconds).toBe(25200);
+  });
+
   it('is idempotent: projecting twice leaves one row per entity', async () => {
     const db = await createTestDb();
     await seed(db, 'resting_hr', { restingHeartRate: 52 });

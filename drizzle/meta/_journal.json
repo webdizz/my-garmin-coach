@@ -85,6 +85,13 @@
       "when": 1796762389822,
       "tag": "0011_gc50_morning_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796856416891,
+      "tag": "0012_gc51_sleep_alignment",
+      "breakpoints": true
     }
   ]
 }

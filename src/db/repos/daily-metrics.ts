@@ -24,7 +24,7 @@ function numericOnly(patch: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** Column values keyed by name. `undefined` is skipped, `null` writes NULL. */
-type ColumnPatch = Record<string, number | null | undefined>;
+type ColumnPatch = Record<string, number | string | null | undefined>;
 
 /** Shared by repos keyed on `date` (daily_metric, sleep_night): a partial write merges by column. */
 async function upsertByDate(
@@ -34,7 +34,7 @@ async function upsertByDate(
   patch: ColumnPatch
 ): Promise<void> {
   const day = parseDay(date);
-  assertNonNegative(patch);
+  assertNonNegative(numericOnly(patch));
   const set = definedOnly(patch);
   if (Object.keys(set).length === 0) {
     await db.insert(table).values({ date: day }).onConflictDoNothing();

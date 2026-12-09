@@ -46,6 +46,23 @@ describe('parseSleep', () => {
       remSeconds: 5400,
       awakeSeconds: 600,
       score: 81,
+      alignmentStatus: null,
+    });
+  });
+
+  it('maps sleepAlignment.status (GC-51)', () => {
+    expect(
+      parseSleep({ sleepTimeSeconds: 20000, sleepAlignment: { status: 'BEHIND' } })
+    ).toMatchObject({ alignmentStatus: 'BEHIND' });
+  });
+
+  it('stores a missing, non-object, or empty alignment status as null', () => {
+    expect(parseSleep({ sleepTimeSeconds: 20000 })).toMatchObject({ alignmentStatus: null });
+    expect(parseSleep({ sleepTimeSeconds: 20000, sleepAlignment: 'ALIGNED' })).toMatchObject({
+      alignmentStatus: null,
+    });
+    expect(parseSleep({ sleepTimeSeconds: 20000, sleepAlignment: { status: '' } })).toMatchObject({
+      alignmentStatus: null,
     });
   });
 
