@@ -64,6 +64,12 @@ describe('/api/sync handlers', () => {
     expect(service.run).not.toHaveBeenCalled();
   });
 
+  it('POST answers the forbidden body on a cross-site origin', async () => {
+    const { POST } = await import('../route');
+    const res = await POST(post(undefined, { origin: 'https://evil.example' }));
+    expect(await res.json()).toEqual({ error: 'forbidden' });
+  });
+
   it('POST refuses an unparseable origin', async () => {
     const { POST } = await import('../route');
     expect((await POST(post(undefined, { origin: 'null' }))).status).toBe(403);
@@ -83,10 +89,47 @@ describe('/api/sync handlers', () => {
     expect(service.run).not.toHaveBeenCalled();
   });
 
-  it('POST accepts a valid window', async () => {
+  it('POST names the allowed range in its 400 body', async () => {
+    const { POST } = await import('../route');
+    const res = await POST(post({ days: 0 }));
+    expect(await res.json()).toEqual({ error: 'days must be an integer from 1 to 365' });
+  });
+
+  it('POST accepts the exact range bounds, 1 and 365, and refuses 366', async () => {
+    const { POST } = await import('../route');
+    expect((await POST(post({ days: 1 }))).status).toBe(202);
+    expect((await POST(post({ days: 365 }))).status).toBe(202);
+    const over = await POST(post({ days: 366 }));
+    expect(over.status).toBe(400);
+    expect(await over.json()).toEqual({ error: 'days must be an integer from 1 to 365' });
+    expect(service.run).toHaveBeenCalledWith('manual', { days: 1 });
+    expect(service.run).toHaveBeenCalledWith('manual', { days: 365 });
+  });
+
+  it('POST treats a non-object JSON body as no window, so the service picks', async () => {
+    const { POST } = await import('../route');
+    expect((await POST(post('soon'))).status).toBe(202);
+    expect(service.run.mock.calls[0]).toStrictEqual(['manual', {}]);
+  });
+
+  it('POST accepts a valid window and passes exactly that window to the service', async () => {
     const { POST } = await import('../route');
     expect((await POST(post({ days: 7 }))).status).toBe(202);
-    expect(service.run).toHaveBeenCalledWith('manual', { days: 7 });
+    expect(service.run.mock.calls[0]).toStrictEqual(['manual', { days: 7 }]);
+  });
+
+  it('POST logs, but does not surface, a background pull that fails', async () => {
+    service.run.mockRejectedValueOnce(new Error('garmin down'));
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { POST } = await import('../route');
+      const res = await POST(post({ days: 2 }));
+      expect(res.status).toBe(202);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(spy).toHaveBeenCalledWith('[sync] manual pull failed:', 'garmin down');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('POST returns 409 when a pull is already running', async () => {

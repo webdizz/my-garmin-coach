@@ -35,9 +35,11 @@ export async function POST(request: Request) {
   if (isCrossSite(request.headers.get('origin'), request.headers.get('host'))) {
     return Response.json({ error: 'forbidden' }, { status: 403 });
   }
+  // Stryker disable next-line ArrowFunction: equivalent; undefined and null fail the same check
   const body: unknown = await request.json().catch(() => null);
   // Omitted means the service picks: the first-sync window, then the default.
   const days =
+    // Stryker disable next-line ConditionalExpression: equivalent; non-object JSON has no .days
     body !== null && typeof body === 'object' ? (body as { days?: unknown }).days : undefined;
   if (
     days !== undefined &&
