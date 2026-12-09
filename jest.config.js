@@ -21,7 +21,7 @@ const customJestConfig = {
   // One global floor: measured baseline minus 0.5 points, ratchet up as tests land.
   // Per-module floors were dropped in favour of a single bar.
   coverageThreshold: {
-    global: { statements: 90.8, branches: 86.1, functions: 90.4, lines: 91.5 },
+    global: { statements: 91.5, branches: 86.9, functions: 90.9, lines: 92.1 },
   },
   modulePathIgnorePatterns: ['<rootDir>/.stryker-tmp/'],
   testMatch: [

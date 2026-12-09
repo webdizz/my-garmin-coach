@@ -276,6 +276,17 @@ describe('parseMorningWeight (GC-50)', () => {
     ).toBe(81000);
   });
 
+  it('picks the earliest of two morning readings even when it is listed last', () => {
+    expect(
+      parseMorningWeight({
+        allWeightMetrics: [
+          { timestampGMT: winter0830, weight: 81200 },
+          { timestampGMT: winter0630, weight: 81000 },
+        ],
+      })
+    ).toBe(81000);
+  });
+
   it('returns null when the only reading is at or after 12:00 London', () => {
     expect(
       parseMorningWeight({ allWeightMetrics: [{ timestampGMT: winter1200, weight: 81000 }] })
