@@ -137,7 +137,10 @@ export async function getPlanState(db: Db, input: PlanStateInput): Promise<PlanS
   ]);
   const resolvedLimits = limits ?? DEFAULT_WEATHER_LIMITS;
   const matchedIds = new Set(
-    slots.flatMap((s) => (s.status === 'done' && s.activityId ? [s.activityId] : []))
+    slots
+      .filter((s) => s.status === 'done')
+      .map((s) => s.activityId)
+      .filter((id): id is string => Boolean(id))
   );
 
   const days = weekDays(input.weekStart).map((date) => ({

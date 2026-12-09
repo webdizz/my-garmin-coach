@@ -63,4 +63,47 @@ describe('plan actions', () => {
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Could not save. Try again.');
   });
+
+  it('posts JSON to /api/plan', async () => {
+    fetchMock.mockResolvedValue(res(200, { ok: true }));
+    render(<UndoPick />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/plan');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'content-type': 'application/json' });
+  });
+
+  it('clears an earlier error once a later action succeeds', async () => {
+    fetchMock
+      .mockResolvedValueOnce(res(409, { error: 'first refusal' }))
+      .mockResolvedValueOnce(res(200, { ok: true }));
+    render(<UndoPick />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('first refusal');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('styles the pick button with the accent colour and the undo button without it', () => {
+    render(
+      <>
+        <PickOption id="rest" label="Rest" />
+        <UndoPick />
+      </>
+    );
+    const pick = screen.getByRole('button', { name: 'Pick Rest' });
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(pick).toHaveClass('rounded-lg', 'self-start', 'text-[var(--color-accent)]');
+    expect(undo).toHaveClass('rounded-lg', 'self-start');
+    expect(undo).not.toHaveClass('text-[var(--color-accent)]');
+  });
 });

@@ -14,6 +14,7 @@ const WEEK = '2030-03-04';
 const TUE = '2030-03-05';
 const THU = '2030-03-07';
 const SAT = '2030-03-09';
+const SUN = '2030-03-10';
 const NOON = new Date(2030, 2, 5, 12, 0);
 
 const act = (
@@ -28,6 +29,7 @@ describe('easyShare (80/20)', () => {
 
   it('leaves out activities with no minutes or no intensity', () => {
     expect(easyShare([act(null, 'hard'), act(60, null), act(60, 'easy')])).toBe(100);
+    expect(easyShare([act(60, 'hard'), act(60, null)])).toBe(0);
   });
 
   it('returns null when nothing can be measured', () => {
@@ -108,6 +110,23 @@ describe('getPlanState', () => {
     });
   });
 
+  it('does not mark an activity linked to a slot that is not done', async () => {
+    const db = await createTestDb();
+    const activities = activityRepo(db);
+    await activities.upsert('run', { date: TUE, typeKey: 'running', durationS: 1800 });
+    const [run] = await activities.range(TUE, TUE);
+    const repo = planRepo(db);
+    const pick = await repo.pickToday(
+      { date: TUE, sport: 'run', sessionType: 'run-tempo' },
+      isPickOptionId
+    );
+    await repo.linkActivity(pick.id, run?.id);
+    await repo.setSlotStatus(pick.id, 'planned');
+    const s = await state(db);
+    expect(s.todayPick).toMatchObject({ slotId: pick.id, status: 'planned' });
+    expect(s.days[1]?.activities[0]?.matchedPick).toBe(false);
+  });
+
   it('marks the activity that a matched pick was linked to', async () => {
     const db = await createTestDb();
     const activities = activityRepo(db);
@@ -124,6 +143,34 @@ describe('getPlanState', () => {
     const s = await state(db);
     expect(s.todayPick).toMatchObject({ id: 'run-tempo', slotId: pick.id, status: 'done' });
     expect(s.days[1]?.activities[0]?.matchedPick).toBe(true);
+  });
+
+  it('shows today’s pick on the first and last day of the week, and not after it', async () => {
+    const db = await createTestDb();
+    const repo = planRepo(db);
+    await repo.pickToday({ date: WEEK, sport: 'run', sessionType: 'run-tempo' }, isPickOptionId);
+    const firstDay = await getPlanState(db, {
+      weekStart: WEEK,
+      selectedDay: WEEK,
+      now: new Date(2030, 2, 4, 12, 0),
+    });
+    expect(firstDay.todayPick).toMatchObject({ id: 'run-tempo' });
+
+    await repo.pickToday({ date: SUN, sport: 'run', sessionType: 'run-hills' }, isPickOptionId);
+    const lastDay = await getPlanState(db, {
+      weekStart: WEEK,
+      selectedDay: SUN,
+      now: new Date(2030, 2, 10, 12, 0),
+    });
+    expect(lastDay.todayPick).toMatchObject({ id: 'run-hills' });
+
+    await repo.pickToday({ date: '2030-03-11', sport: 'run', sessionType: 'run-tempo' }, isPickOptionId);
+    const dayAfter = await getPlanState(db, {
+      weekStart: WEEK,
+      selectedDay: WEEK,
+      now: new Date(2030, 2, 11, 12, 0),
+    });
+    expect(dayAfter.todayPick).toBeNull();
   });
 
   it('returns no today pick when today is outside the requested week', async () => {
