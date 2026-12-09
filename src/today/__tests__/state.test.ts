@@ -174,6 +174,38 @@ describe('getTodayState: chart, band and labels', () => {
   });
 });
 
+describe('getTodayState: VO₂max choices and band edges', () => {
+  it('the tile uses the preferred sport, skips empty readings, and cites the 30-day reference', async () => {
+    const db = await createTestDb();
+    await vo2maxRepo(db).upsert(day(-40), { vo2Max: 47, sport: 'running' });
+    await vo2maxRepo(db).upsert(day(-31), { vo2Max: null, sport: 'running' });
+    await vo2maxRepo(db).upsert(day(-3), { vo2Max: 55, sport: 'generic' });
+    await vo2maxRepo(db).upsert(day(-2), { vo2Max: 49, sport: 'running' });
+    await vo2maxRepo(db).upsert(day(-1), { vo2Max: null, sport: 'running' });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.vo2max).toEqual({ value: 49, sport: 'running', date: day(-2), delta30d: 2 });
+  });
+
+  it('a reading from a sport outside the preferred list still shows when it is the only one', async () => {
+    const db = await createTestDb();
+    await vo2maxRepo(db).upsert(day(-4), { vo2Max: 44, sport: 'cycling' });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.vo2max).toEqual({ value: 44, sport: 'cycling', date: day(-4), delta30d: null });
+  });
+
+  it('two baseline readings are not a baseline: no band, and the axis is the chart data', async () => {
+    const db = await createTestDb();
+    await dailyMetricRepo(db).upsert(day(-2), { restingHr: 50 });
+    await dailyMetricRepo(db).upsert(day(-3), { restingHr: 54 });
+    await dailyMetricRepo(db).upsert(day(0), { restingHr: 60 });
+    const state = await getTodayState(db, { running: false, now: NOW });
+    expect(state.baselines.rhr).toBeNull();
+    expect(state.rhr.band).toBeNull();
+    expect(state.rhr.min).toBe(50);
+    expect(state.rhr.max).toBe(60);
+  });
+});
+
 describe('greetingFor', () => {
   it('uses the local hour: morning before noon, afternoon before 18:00, evening after', () => {
     expect(greetingFor(8)).toBe('Good morning');

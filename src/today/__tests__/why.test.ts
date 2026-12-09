@@ -108,4 +108,21 @@ describe('whyText', () => {
       'HRV 48 ms is 6% under your 7-day baseline (51 ms). Resting HR 54 bpm is 2 bpm above your 7-day baseline (52 bpm).'
     );
   });
+
+  it('ignores sleep evidence that is not the Garmin sleep score', () => {
+    const hoursOnly: ReadinessComponent = {
+      ...sleep,
+      evidence: [
+        {
+          metric: 'sleep_hours',
+          from: '2030-03-10',
+          to: '2030-03-10',
+          value: 7.2,
+          unit: 'h',
+          n: 1,
+        },
+      ],
+    };
+    expect(whyText(scored([hoursOnly]))).toBe('Sleep was 7h12.');
+  });
 });
