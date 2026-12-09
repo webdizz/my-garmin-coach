@@ -3,6 +3,7 @@ const PUBLIC_EXACT = new Set(['/login', '/enroll', '/icon', '/apple-icon']);
 const PUBLIC_PREFIXES = ['/api/auth/'];
 
 export function isPublicPath(pathname: string): boolean {
+  // Stryker disable next-line MethodExpression: one prefix today, so `every` and `some` agree; the array is kept for more prefixes.
   return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 }
 
