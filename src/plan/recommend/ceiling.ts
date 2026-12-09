@@ -89,6 +89,7 @@ function ev(
 
 /** Lowers `current` to `cap` when `cap` is lower. Never raises. */
 function lower(current: Level, cap: Level): Level {
+  // Stryker disable next-line EqualityOperator: ranks are unique per level, so on a tie cap and current are the same level
   return RANK[cap] < RANK[current] ? cap : current;
 }
 
@@ -169,6 +170,7 @@ export function ceilingFor(input: CeilingInput): Ceiling {
     .map((r) => ({ date: r.date, ago: daysBetween(r.date, asOf) }))
     .filter((r) => r.ago >= 0 && r.ago < CEILING_CONFIG.hardSpacingDays);
   if (hardDays.length > 0) {
+    // Stryker disable next-line EqualityOperator: a tie means the same date, so either entry gives the same evidence
     const latest = hardDays.reduce((a, b) => (a.ago <= b.ago ? a : b));
     const within24h = latest.ago <= CEILING_CONFIG.hardEasyDays;
     max = lower(max, within24h ? 'easy' : 'moderate');
