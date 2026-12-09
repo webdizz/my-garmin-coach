@@ -109,7 +109,7 @@ export async function TrendsBody({
         {load.status === 'ok' && !loadHasRatio && (
           <p className="text-[13px]">Not enough training history yet</p>
         )}
-        {load.status === 'ok' && loadHasRatio && (
+        {loadHasRatio && (
           <>
             <TrendChart
               key={range.key}
