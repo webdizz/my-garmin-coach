@@ -120,7 +120,7 @@ describe('getPlanState', () => {
       { date: TUE, sport: 'run', sessionType: 'run-tempo' },
       isPickOptionId
     );
-    await repo.linkActivity(pick.id, run?.id);
+    await repo.linkActivity(pick.id, run.id);
     await repo.setSlotStatus(pick.id, 'planned');
     const s = await state(db);
     expect(s.todayPick).toMatchObject({ slotId: pick.id, status: 'planned' });
