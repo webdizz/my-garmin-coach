@@ -23,4 +23,17 @@ describe('withBackoff default sleep', () => {
     expect(out).toBe('ok');
     expect(n).toBe(2);
   });
+
+  it('the default wait holds the retry back by the computed delay', async () => {
+    let n = 0;
+    const started = Date.now();
+    await withBackoff(
+      async () => {
+        if (++n < 2) throw new GarminApiError(500, '/x');
+        return 'ok';
+      },
+      { baseMs: 40, maxMs: 40 }
+    );
+    expect(Date.now() - started).toBeGreaterThanOrEqual(30);
+  });
 });

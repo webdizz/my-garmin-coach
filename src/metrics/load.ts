@@ -36,6 +36,7 @@ export function trainingLoad(activities: ActivityLoad[], asOf: string): LoadResu
   }
   const windowDates = activities.map((a) => a.date).filter((d) => inChronic.has(d));
   const earliest = windowDates.reduce<string | null>(
+    // Stryker disable next-line EqualityOperator: equal date strings are interchangeable, so <= picks the same value
     (min, d) => (min === null || d < min ? d : min),
     null
   );

@@ -13,6 +13,7 @@ function sentence(c: ReadinessComponent): string {
       if (formatPercent(pct) === '0%') {
         return `HRV ${formatMs(c.value)} is at your 7-day baseline (${formatMs(c.baseline)}).`;
       }
+      // Stryker disable next-line EqualityOperator: pct === 0 already returned above ('0%'), so <= is the same
       const dir = pct < 0 ? 'under' : 'over';
       return `HRV ${formatMs(c.value)} is ${formatPercent(pct)} ${dir} your 7-day baseline (${formatMs(c.baseline)}).`;
     }
@@ -22,6 +23,7 @@ function sentence(c: ReadinessComponent): string {
       if (delta === 0) {
         return `Resting HR ${formatBpm(c.value)} is at your 7-day baseline (${formatBpm(c.baseline)}).`;
       }
+      // Stryker disable next-line EqualityOperator: a zero delta already returned above, so >= is the same
       const dir = delta > 0 ? 'above' : 'below';
       return `Resting HR ${formatBpm(c.value)} is ${Math.abs(delta)} bpm ${dir} your 7-day baseline (${formatBpm(c.baseline)}).`;
     }

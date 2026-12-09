@@ -20,6 +20,11 @@ describe('keyBackoffActive', () => {
     expect(keyBackoffActive({ count: 0 }, lastAt)).toBe(false);
   });
 
+  it('is inactive with a timestamp but no streak, even when that time is still ahead', () => {
+    const future = new Date(lastAt.getTime() + HOUR);
+    expect(keyBackoffActive({ count: 0, lastAt: future }, lastAt)).toBe(false);
+  });
+
   it('is inactive when there is no timestamp', () => {
     expect(keyBackoffActive({ count: 2 }, lastAt)).toBe(false);
   });

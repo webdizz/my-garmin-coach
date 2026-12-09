@@ -40,6 +40,7 @@ export function forecastUrl(loc: WeatherLocation): string {
   );
   url.searchParams.set('forecast_days', '2');
   url.searchParams.set('timezone', 'auto');
+  // Stryker disable next-line ConditionalExpression,StringLiteral: the host is set from a constant above, so this guard cannot fire; kept as defence in depth
   if (url.host !== WEATHER_HOST) throw new WeatherFetchError('host not allowed');
   return url.toString();
 }

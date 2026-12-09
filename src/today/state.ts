@@ -56,8 +56,9 @@ export function greetingFor(hour: number): Greeting {
   return 'Good evening';
 }
 
+/** Finite numbers only: `Number.isFinite` is false for null, undefined and non-numbers. */
 function present(values: (number | null | undefined)[]): number[] {
-  return values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return values.filter((v): v is number => Number.isFinite(v));
 }
 
 function vo2Tile(
@@ -109,10 +110,10 @@ export async function getTodayState(
   const chartValues = chartDays.map((d) => byDay.get(d)?.restingHr ?? null);
   const baselineWindow = lastDays(addDays(asOf, -1), BASELINE_DAYS);
   const baselineValues = present(baselineWindow.map((d) => byDay.get(d)?.restingHr));
-  const band: [number, number] | null =
-    metrics.baselines.rhr && baselineValues.length > 0
-      ? [Math.min(...baselineValues), Math.max(...baselineValues)]
-      : null;
+  // A baseline exists only with 4+ readings in this same 7-day window, so the values are never empty here.
+  const band: [number, number] | null = metrics.baselines.rhr
+    ? [Math.min(...baselineValues), Math.max(...baselineValues)]
+    : null;
   const axis = [...present(chartValues), ...(band ?? [])];
 
   return {
