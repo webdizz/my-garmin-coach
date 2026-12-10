@@ -31,3 +31,6 @@ export function locationFromFields(f: LocationFields): LocationFieldsResult {
   if (label === '') return { ok: false, error: 'Enter a place name, or clear all three fields.' };
   return { ok: true, location: { label, lat, lon } };
 }
+
+/** One geocoding match as the You screen shows it. Browser-safe: shared by the server client and the UI. */
+export type Place = { label: string; region: string; lat: number; lon: number };
