@@ -252,3 +252,76 @@ describe('pickExplore mobility fallback', () => {
     }
   });
 });
+
+describe('pickExplore on a Low-Impact Flush day', () => {
+  const flushCeil: Ceiling = { ...ceil('easy'), impactFlush: true };
+
+  it('drops runs, so a run plus a walk always gives the walk', () => {
+    const catalog = [entry('r'), entry('w', { family: 'walk' })];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, [], day).key).toBe('w');
+    }
+  });
+
+  it('drops runs, so a run plus mobility always gives the mobility', () => {
+    const catalog = [entry('r'), entry('m', { family: 'mobility' })];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, [], day).key).toBe('m');
+    }
+  });
+
+  it('with only runs and no mobility idea, the mobility fallback has nothing to offer', () => {
+    expect(() => pickExplore([entry('r')], [], flushCeil, [], TODAY)).toThrow(
+      'EXPLORE_CATALOG needs at least one mobility entry'
+    );
+  });
+
+  it('prefers a flush entry over a plain walk and a mobility idea', () => {
+    const catalog = [
+      entry('w1', { family: 'walk' }),
+      entry('f', { family: 'walk', flush: true }),
+      entry('m', { family: 'mobility' }),
+    ];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, [], day).key).toBe('f');
+    }
+  });
+
+  it('keeps preferring the flush entry when the user walked recently', () => {
+    const catalog = [
+      entry('w1', { family: 'walk' }),
+      entry('f', { family: 'walk', flush: true }),
+      entry('m', { family: 'mobility' }),
+    ];
+    const recent = [fact('walk', 'easy', TODAY)];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, recent, day).key).toBe('f');
+    }
+  });
+
+  it('prefers indoor flush entries on a wet flush day', () => {
+    const catalog = [
+      entry('fw', { family: 'walk', flush: true }),
+      entry('fs', { family: 'strength', flush: true }),
+    ];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, [], day, 'indoor').key).toBe('fs');
+    }
+  });
+
+  it('without a flush day the flush preference does not apply', () => {
+    const catalog = [
+      entry('fw', { family: 'walk', flush: true }),
+      entry('w', { family: 'walk' }),
+      entry('fs', { family: 'strength', flush: true }),
+    ];
+    const picks = new Set(DAYS.map((day) => pickExplore(catalog, [], ceil('easy'), [], day).key));
+    expect(picks.has('w')).toBe(true);
+  });
+
+  it('without a flush day runs are still candidates', () => {
+    const catalog = [entry('r'), entry('w', { family: 'walk' })];
+    const picks = new Set(DAYS.map((day) => pickExplore(catalog, [], ceil('easy'), [], day).key));
+    expect(picks.has('r')).toBe(true);
+  });
+});

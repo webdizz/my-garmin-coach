@@ -192,6 +192,14 @@ describe('impact streak from runs only', () => {
     expect(state.ceiling.causes).toContain('3 consecutive impact days');
   });
 
+  it('on a flush day the explore option is a walk or core session, never a run', async () => {
+    const db = await createTestDb();
+    await runs(db, 'running');
+    const state = await getTodayOptions(db, { now: NOW });
+    const explore = state.options.find((o) => o.source === 'explore');
+    expect(['walk-brisk', 'strength-core']).toContain(explore?.id);
+  });
+
   it('high cadence on a bike is not a run and does not flush', async () => {
     const db = await createTestDb();
     await runs(db, 'cycling');

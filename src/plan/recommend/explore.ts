@@ -17,6 +17,11 @@ export interface ExploreEntry {
   why: string;
   /** Warm-up, main, cool-down in order. Always shown on the card; durations sum to `durationS`. */
   phases: readonly SessionPhase[];
+  /**
+   * Low-impact: safe on a Low-Impact Flush day (no running). Only `walk-brisk` and `strength-core`
+   * set this. On a flush day `pickExplore` narrows to these when any fits.
+   */
+  flush?: boolean;
 }
 
 /** Window in days (today included) in which a family+intensity counts as "recently done". */
@@ -216,6 +221,7 @@ export const EXPLORE_CATALOG: readonly ExploreEntry[] = [
     durationS: 20 * 60,
     label: 'Core, push-ups and 90/90 unload',
     why: 'Trunk and upper-body work with no impact, then a floor unload.',
+    flush: true,
     phases: [
       { part: 'warmup', durationS: 3 * 60, detail: '4x15 s stomach vacuums' },
       {
@@ -262,6 +268,7 @@ export const EXPLORE_CATALOG: readonly ExploreEntry[] = [
     durationS: 40 * 60,
     label: 'Zone 2 brisk walk',
     why: 'Low-impact aerobic time at an easy heart rate.',
+    flush: true,
     phases: [
       { part: 'warmup', durationS: 5 * 60, detail: 'Easy walk, build to HR 108 bpm' },
       {
@@ -349,9 +356,14 @@ function mobilityFallback(catalog: readonly ExploreEntry[]): ExploreEntry {
 
 /**
  * Picks exactly one "new" option for `today`. Deterministic: the same inputs always give the same
- * entry. Never returns an entry above the ceiling. Preference: entries matching the weather
- * preference (soft, used only if one fits); then new entries; then families the user already does;
- * then the hash of `today` chooses.
+ * entry. Never returns an entry above the ceiling. Order of steps:
+ * 1. ceiling fit; on a Low-Impact Flush day runs are dropped (empty falls back to mobility);
+ * 2. weather preference (soft, used only if one fits);
+ * 3. on a flush day, narrow to `flush` entries when any remain (after weather, so a wet flush day
+ *    gets core, not walk);
+ * 4. new entries (not in the library, not done recently);
+ * 5. families the user already does;
+ * 6. the hash of `today` chooses.
  */
 export function pickExplore(
   catalog: readonly ExploreEntry[],
@@ -362,14 +374,18 @@ export function pickExplore(
   prefer: 'indoor' | 'outdoor' | null = null
 ): ExploreEntry {
   const sorted = [...catalog].sort((a, b) => a.key.localeCompare(b.key));
-  const fit = sorted.filter((e) => fitsCeiling(e, ceiling));
+  const fit = sorted.filter(
+    (e) => fitsCeiling(e, ceiling) && !(ceiling.impactFlush && e.family === 'run')
+  );
   if (fit.length === 0) return mobilityFallback(catalog);
 
   const weatherFit =
     prefer === null
       ? fit
       : fit.filter((e) => (prefer === 'indoor' ? isIndoor(e.family) : isOutdoor(e.family)));
-  const base = weatherFit.length > 0 ? weatherFit : fit;
+  const weatherBase = weatherFit.length > 0 ? weatherFit : fit;
+  const flushFit = weatherBase.filter((e) => e.flush === true);
+  const base = ceiling.impactFlush && flushFit.length > 0 ? flushFit : weatherBase;
 
   const fresh = base.filter((e) => isNew(e, library, recent, today));
   const pool = fresh.length > 0 ? fresh : base;

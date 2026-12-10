@@ -199,6 +199,7 @@ const CATALOG: ExploreEntry[] = [
     family: 'strength',
     kind: 'core and push-ups',
     intensity: 'easy',
+    flush: true,
     durationS: 20 * 60,
     label: 'Core, push-ups and 90/90 unload',
     why: 'Trunk and upper-body work with no impact, then a floor unload.',
@@ -245,6 +246,7 @@ const CATALOG: ExploreEntry[] = [
     family: 'walk',
     kind: 'zone 2 walk',
     intensity: 'easy',
+    flush: true,
     durationS: 40 * 60,
     label: 'Zone 2 brisk walk',
     why: 'Low-impact aerobic time at an easy heart rate.',
@@ -277,6 +279,11 @@ const CATALOG: ExploreEntry[] = [
 describe('EXPLORE_CATALOG', () => {
   it('lists the built-in ideas with exact fields, in a fixed order', () => {
     expect(EXPLORE_CATALOG).toEqual(CATALOG);
+  });
+
+  it('only walk-brisk and strength-core are flush entries', () => {
+    const flush = EXPLORE_CATALOG.filter((e) => e.flush).map((e) => e.key);
+    expect(flush.sort()).toEqual(['strength-core', 'walk-brisk']);
   });
 
   it('every entry has warm-up, main and cool-down in order, summing to its duration', () => {

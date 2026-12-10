@@ -3,6 +3,24 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-52, GC-53, GC-54: Session phases and non-running templates
+
+**Added:**
+
+- Every explore idea carries `phases` (warm-up, main, cool-down; `SessionPhase` in `src/plan/recommend/phases.ts`). Durations sum to the idea's `durationS`. The explore card shows all three phases, always.
+- `trimPhases(phases, targetS)`: clamps a session to the duration cap. Trims `main` first, then `cooldown`, then `warmup`; phases that reach 0 are dropped.
+- Three new or replaced ideas: `walk-brisk` (GC-52, replaces the old walk, same key), `strength-core` (GC-53, replaces the old core idea, same key) and `swim-free` (GC-54, "Pool swim (Natação Livre)"). `swim-pull` stays. Swim is indoor globally (`isIndoor`).
+- `ExploreEntry.flush?: boolean`, set only on `walk-brisk` and `strength-core`.
+- `pickExplore` on a Low-Impact Flush day (`ceiling.impactFlush`): drops runs after the ceiling filter (empty falls back to `mobilityFallback`), then after the weather step narrows to `flush` entries when any exist. Fresh, familiar and hash steps are unchanged.
+
+**Gotchas:**
+
+- Keys `walk-brisk` and `strength-core` did not change, so an old saved pick with those keys shows the new labels and phases.
+- Swim is indoor. On a wet day, library swims re-rank as indoor options.
+- The flush preference applies after weather. A wet flush day gives `strength-core`, not `walk-brisk`. A dry flush day can give either.
+- A clamp trims `main` first, so a short duration cap can drop the main set entirely. Only the warm-up and cool-down remain.
+- Library options have no phases. Only explore ideas carry them.
+
 ## GC-51: Short or late sleep caps today's options (moderate, 45 min)
 
 **Added:**
