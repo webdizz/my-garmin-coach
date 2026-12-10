@@ -30,13 +30,13 @@ describe('sportFamily table', () => {
 });
 
 describe('isIndoor', () => {
-  it('is true only for strength and mobility', () => {
+  it('is true for strength, mobility and swim (GC-54)', () => {
     expect(isIndoor('strength')).toBe(true);
     expect(isIndoor('mobility')).toBe(true);
+    expect(isIndoor('swim')).toBe(true);
     expect(isIndoor('run')).toBe(false);
     expect(isIndoor('ride')).toBe(false);
     expect(isIndoor('walk')).toBe(false);
-    expect(isIndoor('swim')).toBe(false);
     expect(isIndoor('other')).toBe(false);
   });
 });

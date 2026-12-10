@@ -148,7 +148,7 @@ describe('today’s weather', () => {
     const explore = (await getTodayOptions(db, { now: NOW })).options.find(
       (o) => o.source === 'explore'
     );
-    expect(['mobility', 'strength']).toContain(explore?.family);
+    expect(['mobility', 'strength', 'swim']).toContain(explore?.family);
     expect(explore?.reason).not.toContain('No indoor explore session fits');
   });
 
@@ -269,6 +269,6 @@ describe('yesterday’s family', () => {
     const explore = (await getTodayOptions(db, { now: later })).options.find(
       (o) => o.source === 'explore'
     );
-    expect(['mobility', 'strength']).toContain(explore?.family);
+    expect(['mobility', 'strength', 'swim']).toContain(explore?.family);
   });
 });

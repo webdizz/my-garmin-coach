@@ -186,6 +186,18 @@ describe('library option content', () => {
     ]);
   });
 
+  it('a wet day ranks a swim template as indoor (GC-54)', () => {
+    const lib = [
+      tpl({ key: 'r', family: 'run', lastDone: '2029-01-01' }),
+      tpl({ key: 'sw', family: 'swim', lastDone: '2029-01-02' }),
+    ];
+    const weather: WeatherContext = { today: WET, tomorrow: null, limits: LIMITS };
+    const opts = todayOptions({ ...base, library: lib, ceiling: ceil('easy'), weather });
+    const first = opts.find((o) => o.source === 'library');
+    expect(first?.family).toBe('swim');
+    expect(first?.reason).toContain('Indoor option.');
+  });
+
   it('a wet today adds the stay-in note with indoor and outdoor wording, and the rain evidence', () => {
     const lib = [
       tpl({ key: 'w', family: 'walk', lastDone: '2029-01-01' }),

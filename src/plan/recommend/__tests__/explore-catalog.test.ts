@@ -113,6 +113,24 @@ const CATALOG: ExploreEntry[] = [
     ],
   },
   {
+    key: 'swim-free',
+    family: 'swim',
+    kind: 'freestyle and backstroke',
+    intensity: 'moderate',
+    durationS: 45 * 60,
+    label: 'Pool swim (Natação Livre)',
+    why: 'The water takes the load off the joints.',
+    phases: [
+      { part: 'warmup', durationS: 8 * 60, detail: 'Easy backstroke and freestyle' },
+      {
+        part: 'main',
+        durationS: 30 * 60,
+        detail: 'Freestyle and backstroke, 1,000-1,400 m in total, zero breaststroke kick',
+      },
+      { part: 'cooldown', durationS: 7 * 60, detail: 'Easy backstroke' },
+    ],
+  },
+  {
     key: 'ride-cadence',
     family: 'ride',
     kind: 'cadence drills',

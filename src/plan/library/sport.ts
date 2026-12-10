@@ -22,10 +22,10 @@ export function sportFamily(typeKey: string | null): string | null {
   return FAMILY_BY_TYPE.get(typeKey) ?? 'other';
 }
 
-/** Families done indoors whatever the weather (GC-15). Family-level: treadmill runs count as `run`, so they are not indoor here. */
-const INDOOR_FAMILIES: ReadonlySet<string> = new Set(['strength', 'mobility']);
+/** Families done indoors whatever the weather (GC-15). Family-level: treadmill runs count as `run`, so they are not indoor here. Swim is a pool session (GC-54). */
+const INDOOR_FAMILIES: ReadonlySet<string> = new Set(['strength', 'mobility', 'swim']);
 
-/** Whether a family is an indoor option when the weather is bad. Swim and unknown families are neutral (false). */
+/** Whether a family is an indoor option when the weather is bad. Unknown families are neutral (false). */
 export function isIndoor(family: string): boolean {
   return INDOOR_FAMILIES.has(family);
 }
