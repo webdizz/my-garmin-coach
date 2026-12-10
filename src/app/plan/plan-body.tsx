@@ -10,6 +10,7 @@ import { getPlanState, type PlanActivity, type PlanState } from '@/plan/state';
 import { weekDays } from '@/plan/week';
 import { getTodayOptions, type TodayOptionsState } from '@/plan/recommend/state';
 import type { TodayOption } from '@/plan/recommend/options';
+import type { PhasePart, SessionPhase } from '@/plan/recommend/phases';
 import type { Evidence } from '@/metrics/types';
 import { localDay } from '@/you/state';
 
@@ -32,9 +33,30 @@ function minutesLabel(minutes: number | null): string {
   return `${minutes} min`;
 }
 
+const PHASE_LABEL: Record<PhasePart, string> = {
+  warmup: 'Warm-up',
+  main: 'Main',
+  cooldown: 'Cool-down',
+};
+
 /** Same text format as the Today screen's evidence list. */
 function evidenceText(e: Evidence): string {
   return `${e.metric.replace(/_/g, ' ')} ${Math.round(e.value * 10) / 10} ${e.unit}`;
+}
+
+/** Always visible, not behind a disclosure: the phases are the session itself. */
+function PhaseList({ phases = [] }: { phases?: SessionPhase[] }) {
+  if (phases.length === 0) return null;
+  return (
+    <ul aria-label="Session phases" className="flex flex-col gap-0.5 text-[12px]">
+      {phases.map((phase) => (
+        <li key={phase.part}>
+          <span className="text-[var(--color-muted)]">{PHASE_LABEL[phase.part]}</span>
+          {` · ${Math.round(phase.durationS / 60)} min · ${phase.detail}`}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function OptionCard({
@@ -60,6 +82,7 @@ function OptionCard({
         {option.durationS !== null ? ` · ${Math.round(option.durationS / 60)} min` : ''}
       </p>
       <p className="text-[13px]">{option.reason}</p>
+      <PhaseList phases={option.phases} />
       {option.evidence.length > 0 && (
         <details className="mt-1">
           <summary className="cursor-pointer text-[13px] text-[var(--color-accent)]">

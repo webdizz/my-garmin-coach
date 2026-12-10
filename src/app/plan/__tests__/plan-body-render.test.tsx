@@ -694,4 +694,83 @@ describe('Plan body rendering', () => {
       expect(mockedToday.mock.calls[0][1]).toEqual({ now: NOON });
     });
   });
+
+  describe('session phases on the option card', () => {
+    const explorePhases = [
+      { part: 'warmup', durationS: 600, detail: 'Easy jog' },
+      { part: 'main', durationS: 1200, detail: 'Steady' },
+      { part: 'cooldown', durationS: 300, detail: 'Walk' },
+    ];
+
+    const exploreOption = (over: Record<string, unknown>) => ({
+      id: 'walk-brisk',
+      source: 'explore',
+      family: 'walk',
+      label: 'Zone 2 brisk walk',
+      intensity: 'easy',
+      durationS: 2100,
+      reason: 'Low-impact aerobic time at an easy heart rate.',
+      evidence: [
+        {
+          metric: 'readiness',
+          from: '2030-03-05',
+          to: '2030-03-05',
+          value: 42,
+          unit: 'score',
+          n: 7,
+        },
+      ],
+      ...over,
+    });
+
+    it('lists warm-up, main and cool-down in order on an explore card, visible without a click', async () => {
+      mockedToday.mockResolvedValue({
+        ...todayFixture,
+        options: [exploreOption({ phases: explorePhases })],
+      } as unknown as TodayOptionsState);
+      await renderPlan();
+      const list = screen.getByRole('list', { name: 'Session phases' });
+      expect(list.closest('details')).toBeNull();
+      expect(
+        within(list)
+          .getAllByRole('listitem')
+          .map((li) => li.textContent)
+      ).toEqual([
+        'Warm-up · 10 min · Easy jog',
+        'Main · 20 min · Steady',
+        'Cool-down · 5 min · Walk',
+      ]);
+    });
+
+    it('places the list between the reason and the Numbers used disclosure', async () => {
+      mockedToday.mockResolvedValue({
+        ...todayFixture,
+        options: [exploreOption({ phases: explorePhases })],
+      } as unknown as TodayOptionsState);
+      await renderPlan();
+      const reason = screen.getByText('Low-impact aerobic time at an easy heart rate.');
+      const list = screen.getByRole('list', { name: 'Session phases' });
+      const numbers = screen.getByText('Numbers used');
+      expect(reason.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(list.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('renders no phase list for an option without phases', async () => {
+      mockedToday.mockResolvedValue({
+        ...todayFixture,
+        options: [exploreOption({})],
+      } as unknown as TodayOptionsState);
+      await renderPlan();
+      expect(screen.queryByRole('list', { name: 'Session phases' })).toBeNull();
+    });
+
+    it('renders no phase list for an option with an empty phases array', async () => {
+      mockedToday.mockResolvedValue({
+        ...todayFixture,
+        options: [exploreOption({ phases: [] })],
+      } as unknown as TodayOptionsState);
+      await renderPlan();
+      expect(screen.queryByRole('list', { name: 'Session phases' })).toBeNull();
+    });
+  });
 });
