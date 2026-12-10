@@ -3,6 +3,20 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## You screen: place search for the weather location
+
+**Added:**
+
+- `src/weather/geocode.ts` (server-only): `searchPlaces(query, fetchImpl?)` against Open-Meteo geocoding (`geocoding-api.open-meteo.com`, no key, 5 s timeout, strict parsing).
+- `POST /api/you/places` `{ query }` → `{ places }`: session + same-origin guarded, query 2–80 chars, 502 on provider failure. Nothing is logged or echoed.
+- `PlaceSearch` on the You screen (300 ms debounce, abort of stale requests). Tapping a result calls the existing `setWeatherLocation` action, so the forecast refresh is unchanged. The `Place` type lives in `src/weather/input.ts` (browser-safe).
+
+**Gotchas:**
+
+- The geocoding endpoint path and field names (`results[].name/latitude/longitude/admin1/country`) are unverified against a live response. Check once manually.
+- New outbound host: `geocoding-api.open-meteo.com`. Labels are cut to 60 characters to fit `parseWeatherLocation`.
+- The manual label/lat/lon form stays as a fallback ("Or enter coordinates manually").
+
 ## GC-52, GC-53, GC-54: Session phases and non-running templates
 
 **Added:**

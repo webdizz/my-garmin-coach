@@ -9,6 +9,7 @@ import {
   KeyExpiryForm,
   RefreshNow,
   ResolveNiggle,
+  PlaceSearch,
   WeatherLocationForm,
 } from '@/you/actions';
 import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
@@ -117,6 +118,8 @@ export async function YouBody() {
               ? `${state.weatherLocation.label} · forecast ${formatLocal(state.weatherFetchedAt)}`
               : 'Off. Set a place to use the forecast in today’s options.'}
           </p>
+          <PlaceSearch />
+          <p className="text-[12px] text-[var(--color-muted)]">Or enter coordinates manually</p>
           <WeatherLocationForm current={state.weatherLocation} />
         </div>
       </Section>

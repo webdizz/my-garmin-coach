@@ -1,9 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { FEELINGS } from './format';
-import { locationFromFields } from '@/weather/input';
+import { locationFromFields, type Place } from '@/weather/input';
 
 type Post = { action: string } & Record<string, unknown>;
 
@@ -162,6 +162,122 @@ export function RefreshNow() {
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-[var(--color-bad)]">
           {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const SEARCH_MIN = 2;
+const SEARCH_DEBOUNCE_MS = 300;
+
+/** The matches for a place search, or a note when there are none. */
+function PlaceResults({
+  places,
+  disabled,
+  onPick,
+}: {
+  places: Place[];
+  disabled: boolean;
+  onPick: (p: Place) => void;
+}) {
+  if (places.length === 0) {
+    return <p className="text-[13px] text-[var(--color-muted)]">No places found</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-1">
+      {places.map((p) => (
+        <li key={`${p.label}|${p.lat}|${p.lon}`}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              onPick(p);
+            }}
+            className="w-full rounded-lg border border-[var(--color-line)] p-2 text-left text-[13px]"
+          >
+            <span className="block text-[var(--color-text)]">{p.label}</span>
+            <span className="block text-[12px] text-[var(--color-muted)]">
+              {p.region}
+              {p.region ? ' · ' : ''}
+              {p.lat}, {p.lon}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Search places by name and save the tapped one as the weather location. Coordinates are shown but never logged. */
+export function PlaceSearch() {
+  const { send, pending, error } = useYouAction();
+  const [query, setQuery] = useState('');
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const term = query.trim();
+  const active = term.length >= SEARCH_MIN;
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch('/api/you/places', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: term }),
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error('search failed');
+          const data = (await res.json()) as { places: Place[] };
+          setSearchError(null);
+          setPlaces(data.places);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setPlaces(null);
+          setSearchError('Could not search places. Try again.');
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [active, term]);
+
+  const shown = active ? places : null;
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-[12px] text-[var(--color-muted)]">
+        Search for a place
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+          maxLength={80}
+          className="mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]"
+        />
+      </label>
+      {shown && (
+        <PlaceResults
+          places={shown}
+          disabled={pending}
+          onPick={(p) => {
+            send({
+              action: 'setWeatherLocation',
+              location: { label: p.label, lat: p.lat, lon: p.lon },
+            });
+            setPlaces(null);
+            setQuery('');
+          }}
+        />
+      )}
+      {(searchError ?? error) && (
+        <p role="alert" className="text-[13px] text-[var(--color-bad)]">
+          {searchError ?? error}
         </p>
       )}
     </div>

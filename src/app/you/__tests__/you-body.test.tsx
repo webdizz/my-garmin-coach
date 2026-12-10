@@ -132,6 +132,16 @@ describe('You body', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers place search above the manual coordinates fallback', async () => {
+    await renderBody();
+    const search = screen.getByLabelText('Search for a place');
+    const manual = screen.getByText('Or enter coordinates manually');
+    expect(search.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(manual.compareDocumentPosition(screen.getByLabelText('Latitude'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
   it('names the saved place with its forecast time', async () => {
     await settingsRepo(dbRef.db as Db).set('weather.location', {
       lat: 51.5,

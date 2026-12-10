@@ -5,6 +5,7 @@ import {
   FeelingPills,
   KeyExpiryForm,
   RefreshNow,
+  PlaceSearch,
   ResolveNiggle,
   WeatherLocationForm,
 } from '../actions';
@@ -404,5 +405,134 @@ describe('form submission and state details', () => {
     render(<KeyExpiryForm current={null} />);
     const form = screen.getByRole('button', { name: 'Save expiry' }).closest('form');
     expect(fireEvent.submit(form as HTMLFormElement)).toBe(false);
+  });
+});
+
+describe('PlaceSearch', () => {
+  const PLACES = [
+    { label: 'Testville', region: 'Northshire, Examplia', lat: 12.5, lon: -45.25 },
+    { label: 'Solo', region: '', lat: 1, lon: 2 },
+  ];
+  const type = (value: string) => {
+    fireEvent.change(screen.getByLabelText('Search for a place'), { target: { value } });
+  };
+  const advance = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    global.fetch = fetchMock as typeof fetch;
+    fetchMock.mockResolvedValue({ ...res(200), json: async () => ({ places: PLACES }) });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('sends nothing for fewer than two characters', async () => {
+    render(<PlaceSearch />);
+    type('a');
+    await advance(1000);
+    type('  b ');
+    await advance(1000);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('coalesces rapid keystrokes into one debounced request', async () => {
+    render(<PlaceSearch />);
+    type('te');
+    await advance(200);
+    type('tes');
+    await advance(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await advance(100);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/you/places');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(bodyOf(0)).toEqual({ query: 'tes' });
+  });
+
+  it('renders name, region and coordinates', async () => {
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getByText('Testville')).toBeInTheDocument();
+    expect(screen.getByText('Northshire, Examplia · 12.5, -45.25')).toBeInTheDocument();
+    expect(screen.getByText('1, 2')).toBeInTheDocument();
+  });
+
+  it('aborts the previous request when the query changes', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    const first = fetchMock.mock.calls[0][1].signal as AbortSignal;
+    expect(first.aborted).toBe(false);
+    type('tex');
+    expect(first.aborted).toBe(true);
+  });
+
+  it('saves the tapped place through setWeatherLocation and clears the list', async () => {
+    fetchMock.mockResolvedValueOnce({ ...res(200), json: async () => ({ places: PLACES }) });
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    fetchMock.mockResolvedValue(res(201));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Testville/ }));
+    });
+    expect(bodyOf(1)).toEqual({
+      action: 'setWeatherLocation',
+      location: { label: 'Testville', lat: 12.5, lon: -45.25 },
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/you');
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByText('Testville')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search for a place')).toHaveValue('');
+  });
+
+  it('shows an alert when the search fails', async () => {
+    fetchMock.mockResolvedValue(res(502));
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search places. Try again.');
+  });
+
+  it('shows an alert when the request throws', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('says so when nothing matches', async () => {
+    fetchMock.mockResolvedValue({ ...res(200), json: async () => ({ places: [] }) });
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getByText('No places found')).toBeInTheDocument();
+  });
+
+  it('hides results again when the query is shortened', async () => {
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    type('t');
+    expect(screen.queryByText('Testville')).not.toBeInTheDocument();
+  });
+
+  it('shows the save error when saving fails', async () => {
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    fetchMock.mockResolvedValue(res(500));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Solo/ }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(SAVE_ERROR);
   });
 });
