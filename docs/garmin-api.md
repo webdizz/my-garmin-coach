@@ -375,6 +375,7 @@ Field names and units only. No health values recorded.
 **Morning rule (resolved, GC-47):** 78 days, 76 with one reading and 2 with two. Reading hours (Europe/London): mostly 08:00–09:59 (64 of 80), a few later (12:00–18:00, 5 readings). Earliest-per-day hour matches that. Rule: morning weight = earliest `timestampGMT` of the day converted to Europe/London, when that hour is before 12:00. If none is before 12:00, the day has no morning weight. Use `timestampGMT`, not `calendarDate`, to derive the hour.
 
 - **Sleep alignment:** `GET /sleep-service/sleep/dailySleep?date=` has a `sleepAlignment` object. Fields: `status`, `optimalSleepWindowStartMins`/`EndMins`/`MidpointMins`, `lastSleepMidpointMins`, `sleepNeedBaselineMins`. `status` values seen over 30 days: `ALIGNED`, `BEHIND`. No late-side enum value was seen, so an 'Atrás' label is not confirmed by the API. It is probably a UI string, not a payload value.
+  Stored in `sleep_night.alignment_status` (GC-51), which the Plan sleep gate reads.
 
 Still open after GC-47: `sleepAlignment.status` may have values beyond `ALIGNED`/`BEHIND` in a longer window. Vertical oscillation unit: cm (confirmed by the user).
 

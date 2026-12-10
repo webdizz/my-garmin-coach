@@ -3,6 +3,25 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-51: Short or late sleep caps today's options (moderate, 45 min)
+
+**Added:**
+
+- `sleep_night.alignmentStatus`: Garmin `sleepAlignment.status`, projected from the stored sleep payload (`src/project/parse.ts`, `parseSleep`). Nullable.
+- `ceilingFor` takes `lastNight` (`LastNightSleep`, now exported). Sleep under 19800 s (5h30m) or alignment status `BEHIND` caps the ceiling at `moderate` with causes "short sleep last night" and/or "sleep window behind". Max session duration is trimmed to 45 min (`sleepMaxDurationS`).
+- `getTodayOptions` picks the `sleep_night` row dated `asOf` from `loadMetricInputs` and passes it as `lastNight`. No extra query.
+- Thresholds in `CEILING_CONFIG`: `sleepShortS` 19800, `sleepLateStatus` 'BEHIND', `sleepMaxDurationS` 2700.
+
+**Gotchas:**
+
+- Short means strictly below 19800 s. Exactly 5h30m does not fire; 19799 s does.
+- `BEHIND` is the payload value. The "Atrás" label is UI text and is not matched.
+- The sleep row for today is last night. A row for yesterday does not count.
+- Rows synced before this change have no `alignment_status`. Re-sync or re-project the older dates to backfill; a null status means no late cap. Duration still works from `sleep_seconds`.
+- The cap is `moderate`, not the Low-Impact Flush. `impactFlush` is not set by this rule.
+- Duration is the min of the existing cap and 45 min. When the ceiling is already `easy` with a shorter median, the shorter one stays.
+- Missing row, `sleepSeconds` null or 0, and unknown status strings all mean no cap.
+
 ## GC-50: Weight spike caps today's options (Low-Impact Flush)
 
 **Added:**

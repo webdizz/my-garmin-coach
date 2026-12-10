@@ -12,7 +12,7 @@ import { weatherDayRepo } from '../../db/repos/weather-day';
 import { classifyIntensity } from '../library/classify';
 import { buildLibrary, intensityOfRow, type Template } from '../library/library';
 import { sportFamily } from '../library/sport';
-import { ceilingFor, type Ceiling, type RecentSession } from './ceiling';
+import { ceilingFor, type Ceiling, type LastNightSleep, type RecentSession } from './ceiling';
 import { EXPLORE_CATALOG, pickExplore, type RecentFact } from './explore';
 import { todayOptions, weatherPlan, type TodayOption } from './options';
 import type { DayWeather, WeatherContext } from './weather';
@@ -82,7 +82,7 @@ export async function getTodayOptions(
 
   const settings = settingsRepo(db);
   const [
-    { input, metricRows, activityRows: recentRows },
+    { input, metricRows, sleepRows, activityRows: recentRows },
     libraryRows,
     slots,
     weatherRows,
@@ -153,6 +153,12 @@ export async function getTodayOptions(
     c.intensity === 'easy' && c.durationS !== null && c.durationS > 0 ? [c.durationS] : []
   );
 
+  // Last night is the sleep row dated asOf. A missing row (or no data in it) means no sleep cap.
+  const lastSleep = sleepRows.find((r) => r.date === asOf);
+  const lastNight: LastNightSleep | null = lastSleep
+    ? { sleepSeconds: lastSleep.sleepSeconds, alignmentStatus: lastSleep.alignmentStatus }
+    : null;
+
   const ceiling = ceilingFor({
     asOf,
     readiness: metrics.readiness,
@@ -161,6 +167,7 @@ export async function getTodayOptions(
     recent: recentSessions,
     medianEasyDurationS: median(easyDurations),
     morningWeights: metricRows.map((r) => ({ date: r.date, value: r.morningWeightG })),
+    lastNight,
   });
 
   const historyFrom = addDays(asOf, -(EXPLORE_HISTORY_DAYS - 1));

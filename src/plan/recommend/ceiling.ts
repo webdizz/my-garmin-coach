@@ -60,7 +60,7 @@ export interface RecentSession {
 }
 
 /** Last night's sleep, from the `sleep_night` row dated `asOf`. Missing data means no cap. */
-interface LastNightSleep {
+export interface LastNightSleep {
   /** Total sleep in seconds. `null` or `0` means no data (Garmin returns empty fields when none). */
   sleepSeconds: number | null;
   /** Garmin `sleepAlignment.status`, e.g. `ALIGNED` or `BEHIND`. `null` when unknown. */

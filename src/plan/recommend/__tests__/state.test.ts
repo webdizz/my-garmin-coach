@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createTestDb } from '@/db/testing';
-import { dailyMetricRepo } from '@/db/repos/daily-metrics';
+import { dailyMetricRepo, sleepNightRepo } from '@/db/repos/daily-metrics';
 import { getTodayOptions, LIBRARY_EMPTY_NOTE } from '../state';
 
 // Synthetic data only: an empty database, fixed clock.
@@ -50,5 +50,39 @@ describe('getTodayOptions', () => {
     const state = await getTodayOptions(db, { now: NOW });
     expect(state.ceiling.causes.some((c) => c.includes('weight spike'))).toBe(false);
     expect(state.ceiling.impactFlush).toBe(false);
+  });
+
+  describe('sleep gate (GC-51)', () => {
+    it('caps at moderate with a 45 min duration when last night was 5 h', async () => {
+      const db = await createTestDb();
+      await sleepNightRepo(db).upsert('2030-03-10', { sleepSeconds: 18000 });
+
+      const state = await getTodayOptions(db, { now: NOW });
+      expect(state.ceiling.max).toBe('moderate');
+      expect(state.ceiling.maxDurationS).toBe(2700);
+      expect(state.ceiling.causes).toContain('short sleep last night');
+    });
+
+    it('gives no short-sleep or sleep-window cause for 7 h 47 m with ALIGNED', async () => {
+      const db = await createTestDb();
+      await sleepNightRepo(db).upsert('2030-03-10', {
+        sleepSeconds: 28000,
+        alignmentStatus: 'ALIGNED',
+      });
+
+      const state = await getTodayOptions(db, { now: NOW });
+      expect(state.ceiling.causes.some((c) => c.includes('short sleep'))).toBe(false);
+      expect(state.ceiling.causes.some((c) => c.includes('sleep window'))).toBe(false);
+      expect(state.ceiling.maxDurationS).toBeNull();
+    });
+
+    it('gives no cap when only yesterday has a short sleep row', async () => {
+      const db = await createTestDb();
+      await sleepNightRepo(db).upsert('2030-03-09', { sleepSeconds: 18000 });
+
+      const state = await getTodayOptions(db, { now: NOW });
+      expect(state.ceiling.causes.some((c) => c.includes('short sleep'))).toBe(false);
+      expect(state.ceiling.maxDurationS).toBeNull();
+    });
   });
 });
