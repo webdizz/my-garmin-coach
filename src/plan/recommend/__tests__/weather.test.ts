@@ -89,6 +89,7 @@ const EXPLORE: ExploreEntry = {
   durationS: 1200,
   label: 'Mobility flow',
   why: 'Gentle.',
+  phases: [],
 };
 function tpl(over: Partial<Template> & { key: string }): Template {
   return {

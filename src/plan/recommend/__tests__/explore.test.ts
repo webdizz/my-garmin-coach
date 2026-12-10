@@ -53,6 +53,7 @@ describe('pickExplore', () => {
         durationS: 60,
         label: 'x',
         why: 'x',
+        phases: [],
       },
       {
         key: 'm-breath',
@@ -62,6 +63,7 @@ describe('pickExplore', () => {
         durationS: 600,
         label: 'b',
         why: 'b',
+        phases: [],
       },
       {
         key: 'm-hard',
@@ -71,6 +73,7 @@ describe('pickExplore', () => {
         durationS: 60,
         label: 'h',
         why: 'h',
+        phases: [],
       },
     ];
     expect(pickExplore(onlyHard, [], ceil('easy'), [], TODAY).key).toBe('m-breath');

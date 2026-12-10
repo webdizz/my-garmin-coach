@@ -29,6 +29,7 @@ const entry = (key: string, over: Partial<ExploreEntry> = {}): ExploreEntry => (
   durationS: 1800,
   label: 'L',
   why: 'W',
+  phases: [],
   ...over,
 });
 const template = (over: Partial<Template> = {}): Template => ({

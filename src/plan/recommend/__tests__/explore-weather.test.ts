@@ -30,6 +30,7 @@ const OUTDOOR_EXPLORE: ExploreEntry = {
   durationS: 2700,
   label: 'Tempo run',
   why: 'Comfortably hard.',
+  phases: [],
 };
 
 describe('pickExplore weather preference', () => {

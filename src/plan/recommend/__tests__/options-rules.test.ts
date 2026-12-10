@@ -17,6 +17,7 @@ const EXPLORE: ExploreEntry = {
   durationS: 1200,
   label: 'Mobility flow',
   why: 'Gentle.',
+  phases: [],
 };
 const ceil = (max: Ceiling['max'], over: Partial<Ceiling> = {}): Ceiling => ({
   max,
