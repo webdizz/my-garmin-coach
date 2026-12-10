@@ -185,6 +185,49 @@ describe('todayOptions ceiling and ranking', () => {
     expect(opts.find((o) => o.source === 'explore')?.durationS).toBe(2700);
   });
 
+  it('explore option carries the entry phases when not clamped', () => {
+    const phases = [
+      { part: 'warmup' as const, durationS: 600, detail: 'warm' },
+      { part: 'main' as const, durationS: 2700, detail: 'main' },
+      { part: 'cooldown' as const, durationS: 300, detail: 'cool' },
+    ];
+    const opts = todayOptions({
+      ...base,
+      explore: { ...EXPLORE, durationS: 3600, phases },
+      ceiling: ceil('hard'),
+    });
+    expect(opts.find((o) => o.source === 'explore')?.phases).toEqual(phases);
+  });
+
+  it('explore phases are trimmed to the duration cap and sum to durationS', () => {
+    const opts = todayOptions({
+      ...base,
+      explore: {
+        ...EXPLORE,
+        durationS: 3600,
+        phases: [
+          { part: 'warmup', durationS: 600, detail: 'warm' },
+          { part: 'main', durationS: 2700, detail: 'main' },
+          { part: 'cooldown', durationS: 300, detail: 'cool' },
+        ],
+      },
+      ceiling: ceil('easy', { maxDurationS: 1200 }),
+    });
+    const explore = opts.find((o) => o.source === 'explore');
+    expect(explore?.durationS).toBe(1200);
+    expect(explore?.phases?.reduce((s, p) => s + p.durationS, 0)).toBe(1200);
+  });
+
+  it('library and rest options have no phases key', () => {
+    const opts = todayOptions({
+      ...base,
+      library: [tpl({ key: 'a' })],
+      ceiling: ceil('hard'),
+    });
+    expect(opts.find((o) => o.source === 'library')).not.toHaveProperty('phases');
+    expect(opts.find((o) => o.source === 'rest')).not.toHaveProperty('phases');
+  });
+
   it('ids are stable across calls', () => {
     const lib = [tpl({ key: 'a' })];
     const one = todayOptions({ ...base, library: lib, ceiling: ceil('hard') }).map((o) => o.id);

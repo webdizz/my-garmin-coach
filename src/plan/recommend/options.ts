@@ -6,6 +6,7 @@ import { templateLabels } from '../library/name';
 import { isIndoor, isOutdoor } from '../library/sport';
 import { levelRank, type Ceiling } from './ceiling';
 import type { ExploreEntry, RecentFact } from './explore';
+import { trimPhases, type SessionPhase } from './phases';
 import { classifyDay, type DayVerdict, type WeatherContext } from './weather';
 
 /** Maximum number of library sessions offered per day. */
@@ -31,6 +32,8 @@ export interface TodayOption {
   durationS: number | null;
   reason: string;
   evidence: Evidence[];
+  /** Explore only: warm-up, main, cool-down trimmed to `durationS`. Library and rest omit it. */
+  phases?: SessionPhase[];
 }
 
 export interface TodayOptionsInput {
@@ -247,13 +250,15 @@ export function todayOptions(input: TodayOptionsInput): TodayOption[] {
 
   const e = input.explore;
   const exploreNote = exploreWeatherNote(plan, e.family);
+  const exploreDurationS = clampDuration(e.durationS, ceiling);
   const exploreOption: TodayOption = {
     id: e.key,
     source: 'explore',
     family: e.family,
     label: e.label,
     intensity: e.intensity,
-    durationS: clampDuration(e.durationS, ceiling),
+    durationS: exploreDurationS,
+    phases: trimPhases(e.phases, exploreDurationS),
     reason: exploreNote ? `${exploreNote} ${e.why}` : e.why,
     evidence: [...ceiling.reasons, ...(exploreNote && plan ? plan.verdict.evidence : [])],
   };
