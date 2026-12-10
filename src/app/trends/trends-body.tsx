@@ -7,6 +7,7 @@ import { ACTIVITIES } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
 import { loadRestingHrSeries } from '@/trends/load-resting-hr';
 import { loadTrainingLoadSeries } from '@/trends/load-training-load';
+import { loadWeightSeries } from '@/trends/load-weight';
 import { loadVo2maxSeries } from '@/trends/load-vo2max';
 import { pickRange } from '@/trends/ranges';
 
@@ -22,11 +23,12 @@ export async function TrendsBody({
   const range = pickRange(firstParam(rawRange));
   // The HRV window is "today", which must be computed per request, not at prerender time.
   await connection();
-  const [hrvLoad, vo2Load, load, rhrLoad] = await Promise.all([
+  const [hrvLoad, vo2Load, load, rhrLoad, weightLoad] = await Promise.all([
     loadHrvSeries(range.days),
     loadVo2maxSeries(range.days),
     loadTrainingLoadSeries(range.days),
     loadRestingHrSeries(range.days),
+    loadWeightSeries(range.days),
   ]);
   const vo2Series =
     vo2Load.status === 'ok'
@@ -164,6 +166,36 @@ export async function TrendsBody({
         {rhrLoad.status === 'ok' && (
           <p className="text-[12px] text-[var(--color-muted)]">
             {rhrLoad.coverage.withReadings} of {rhrLoad.coverage.days} days with resting HR readings
+          </p>
+        )}
+      </Card>
+
+      <Card>
+        <p className="font-semibold">Weight</p>
+        {weightLoad.status === 'error' && (
+          <p className="text-[13px]">Weight not available right now</p>
+        )}
+        {weightLoad.status === 'ok' && weightLoad.coverage.withReadings === 0 && (
+          <p className="text-[13px]">No weight readings in this range yet</p>
+        )}
+        {weightLoad.status === 'ok' && weightLoad.coverage.withReadings > 0 && (
+          <TrendChart
+            key={range.key}
+            ariaLabel={`Weight, last ${range.days} days`}
+            series={[
+              {
+                name: 'Weight',
+                color: '#7cb8ff',
+                points: weightLoad.points.map((p) => ({ date: p.date, value: p.value })),
+              },
+            ]}
+            format={{ unit: 'kg', decimals: 1 }}
+          />
+        )}
+        {weightLoad.status === 'ok' && (
+          <p className="text-[12px] text-[var(--color-muted)]">
+            {weightLoad.coverage.withReadings} of {weightLoad.coverage.days} days with weight
+            readings
           </p>
         )}
       </Card>

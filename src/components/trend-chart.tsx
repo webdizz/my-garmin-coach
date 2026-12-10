@@ -25,7 +25,7 @@ export interface TrendChartProps {
 }
 
 // Plain data, not a function: a Server Component passes this prop to the client component.
-type TrendFormat = { unit?: 'ms' | 'bpm'; decimals: 0 | 1 | 2 };
+type TrendFormat = { unit?: 'ms' | 'bpm' | 'kg'; decimals: 0 | 1 | 2 };
 
 function formatValue(v: number, f: TrendFormat): string {
   const num = f.decimals === 0 ? String(Math.round(v)) : v.toFixed(f.decimals);

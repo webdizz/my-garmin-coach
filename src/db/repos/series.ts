@@ -32,6 +32,7 @@ export function seriesRepo(db: Db) {
         date: dailyMetric.date,
         hrvLastNight: dailyMetric.hrvLastNight,
         restingHr: dailyMetric.restingHr,
+        morningWeightG: dailyMetric.morningWeightG,
       })
       .from(dailyMetric)
       .where(and(gte(dailyMetric.date, from), lte(dailyMetric.date, to)))
@@ -56,6 +57,18 @@ export function seriesRepo(db: Db) {
         to,
         grain,
         rows.map((r) => ({ date: r.date, value: r.restingHr })),
+        'mean'
+      );
+    },
+
+    /** Morning weight in grams, as stored. The loader converts to kg for display. */
+    async weight(from: string, to: string, grain: Grain): Promise<Point[]> {
+      const rows = await dailyRows(parseDay(from, 'from'), parseDay(to, 'to'));
+      return bucketSeries(
+        from,
+        to,
+        grain,
+        rows.map((r) => ({ date: r.date, value: r.morningWeightG })),
         'mean'
       );
     },
