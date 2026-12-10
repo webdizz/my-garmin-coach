@@ -309,6 +309,16 @@ describe('pickExplore on a Low-Impact Flush day', () => {
     }
   });
 
+  it('weather runs before the flush narrowing: wet day with only an outdoor flush idea gives the indoor idea', () => {
+    const catalog = [
+      entry('fw', { family: 'walk', flush: true }),
+      entry('s', { family: 'strength' }),
+    ];
+    for (const day of DAYS) {
+      expect(pickExplore(catalog, [], flushCeil, [], day, 'indoor').key).toBe('s');
+    }
+  });
+
   it('without a flush day the flush preference does not apply', () => {
     const catalog = [
       entry('fw', { family: 'walk', flush: true }),
