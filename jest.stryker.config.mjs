@@ -10,7 +10,7 @@ const config = await baseConfig();
 
 const strykerJestConfig = {
   ...config,
-  testEnvironment: 'jest-environment-node',
+  testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
 };
 
 export default strykerJestConfig;

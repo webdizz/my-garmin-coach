@@ -2,7 +2,8 @@
 
 # Pre-commit hook: secrets/privacy guard, then the fast quality gates
 # Runs gitleaks, privacy guard, lint-staged, and `npm run verify:fast` (everything in
-# `npm run verify` except mutation testing, which runs on pre-push).
+# `npm run verify` except full mutation testing, which runs on pre-push).
+# Mutation here is scoped to changed source files (`npm run mutation:changed`)..
 # Blocks commit if any check fails
 
 set -e
@@ -31,6 +32,11 @@ echo ""
 # Fast gates: format, lint, typecheck, coverage tests, knip, arch, db:check, secrets
 echo "✅ Running npm run verify:fast..."
 npm run verify:fast
+echo ""
+
+# Mutation on changed source files only (incremental, perTest coverage)
+echo "🧬 Mutating changed files..."
+npm run mutation:changed
 echo ""
 
 echo "✨ All checks passed! Proceeding with commit."

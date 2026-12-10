@@ -545,3 +545,11 @@ open the entry for the area you are touching.
 
 - Research notes are in `research_notes/Charting library and hosting choice/` (untracked). The report is in `reports/`.
 - Bundle sizes are from a local esbuild build, not a Next production build.
+
+## Mutation speed-up (perTest, incremental, scoped pre-commit)
+
+- `coverageAnalysis: 'perTest'`: each mutant runs only the tests that cover it (was `off`: ~185 tests per mutant). Needs Stryker's wrapped Jest environments, so `jest.stryker.config.mjs` uses `@stryker-mutator/jest-runner/jest-env/node` and `scripts/stryker-sandbox-prep.mjs` (Stryker `buildCommand`, sandbox copy only, refuses to run elsewhere) rewrites `@jest-environment` docblocks to the wrapped variants.
+- `incremental: true` (cache in `.stryker-cache`): unchanged mutants and tests are reused. `--force` rebuilds.
+- `scripts/stryker-ignorer.mjs` ignores mutants inside JSX attributes and `cn/clsx/cva/twMerge` calls (presentation only).
+- `npm run mutation` = full (pre-push via `verify`); `npm run mutation:changed` = changed `src` files vs HEAD (staged + unstaged) (pre-commit, after the cheap gates).
+- Measured on `src/plan/library`: 322 mutants, 4 min cold (was ~4.5 s per mutant), 24 s on incremental rerun.
