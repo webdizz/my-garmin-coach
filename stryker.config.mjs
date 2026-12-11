@@ -52,7 +52,9 @@ const config = {
   ],
   reporters: ['clear-text', 'progress', 'html'],
   htmlReporter: { fileName: 'reports/mutation/index.html' },
-  thresholds: { high: 80, low: 60, break: 82.5 },
+  // Calibrated on a full run at 96.89% (7,094 mutants, 54 min): break at 96 leaves 0.89 points of
+  // margin; high/low keep the report colours meaningful at this level.
+  thresholds: { high: 98, low: 95, break: 96 },
   concurrency,
   incremental: true,
   incrementalFile: '.stryker-cache/incremental.json',
