@@ -11,7 +11,6 @@ import {
   ResolveNiggle,
   PlaceSearch,
   RemoveLocation,
-  WeatherLocationForm,
 } from '@/you/actions';
 import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
 import { getYouState } from '@/you/state';
@@ -121,8 +120,6 @@ export async function YouBody() {
           </p>
           {state.weatherLocation && <RemoveLocation />}
           <PlaceSearch />
-          <p className="text-[12px] text-[var(--color-muted)]">Or enter coordinates manually</p>
-          <WeatherLocationForm current={state.weatherLocation} />
         </div>
       </Section>
 

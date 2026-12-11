@@ -8,7 +8,6 @@ import {
   PlaceSearch,
   RemoveLocation,
   ResolveNiggle,
-  WeatherLocationForm,
 } from '../actions';
 
 // Synthetic values only. Each action is exercised through the DOM, with fetch and the router stubbed.
@@ -245,95 +244,6 @@ describe('RemoveLocation', () => {
   });
 });
 
-describe('WeatherLocationForm', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    global.fetch = fetchMock as typeof fetch;
-  });
-
-  function submit() {
-    const form = screen.getByRole('button', { name: 'Save location' }).closest('form');
-    return act(async () => {
-      fireEvent.submit(form as HTMLFormElement);
-    });
-  }
-
-  it('is labelled for the place name and both coordinates, with a 60-character name limit', () => {
-    render(<WeatherLocationForm current={null} />);
-    expect(screen.getByLabelText('Weather place name')).toHaveAttribute('maxLength', '60');
-    expect(screen.getByLabelText('Latitude')).toHaveAttribute('inputMode', 'decimal');
-    expect(screen.getByLabelText('Longitude')).toHaveAttribute('inputMode', 'decimal');
-  });
-
-  it('starts from the saved place, shown as text fields', () => {
-    render(<WeatherLocationForm current={{ label: 'Home', lat: 51.5, lon: -0.12 }} />);
-    expect(screen.getByLabelText('Weather place name')).toHaveValue('Home');
-    expect(screen.getByLabelText('Latitude')).toHaveValue('51.5');
-    expect(screen.getByLabelText('Longitude')).toHaveValue('-0.12');
-  });
-
-  it('saves a valid place as the exact location payload', async () => {
-    fetchMock.mockResolvedValue(res(201));
-    render(<WeatherLocationForm current={null} />);
-    fireEvent.change(screen.getByLabelText('Weather place name'), { target: { value: 'Home' } });
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '51.5' } });
-    fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '-0.12' } });
-    await submit();
-    expect(bodyOf(0)).toEqual({
-      action: 'setWeatherLocation',
-      location: { label: 'Home', lat: 51.5, lon: -0.12 },
-    });
-    expect(refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it('clears the saved place when all three fields are empty', async () => {
-    fetchMock.mockResolvedValue(res(201));
-    render(<WeatherLocationForm current={null} />);
-    await submit();
-    expect(bodyOf(0)).toEqual({ action: 'setWeatherLocation', location: null });
-  });
-
-  it('names the bad latitude in its own message and sends nothing', async () => {
-    render(<WeatherLocationForm current={null} />);
-    fireEvent.change(screen.getByLabelText('Weather place name'), { target: { value: 'Home' } });
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '120' } });
-    fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '0' } });
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe('Latitude must be a number from -90 to 90.');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('asks for a place name when coordinates are given without one', async () => {
-    render(<WeatherLocationForm current={null} />);
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '51.5' } });
-    fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '-0.1' } });
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Enter a place name, or clear all three fields.'
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('shows the field error ahead of any server error, and clears it on the next valid save', async () => {
-    fetchMock.mockResolvedValue(res(500));
-    render(<WeatherLocationForm current={null} />);
-    await submit();
-    fireEvent.change(screen.getByLabelText('Weather place name'), { target: { value: 'Home' } });
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '51.5' } });
-    fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '-0.1' } });
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
-  });
-
-  it('shows the save error when the server refuses a valid place', async () => {
-    fetchMock.mockResolvedValue(res(500));
-    render(<WeatherLocationForm current={{ label: 'Home', lat: 51.5, lon: -0.12 }} />);
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
-    expect(refresh).not.toHaveBeenCalled();
-  });
-});
-
 describe('KeyExpiryForm', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -399,41 +309,6 @@ describe('form submission and state details', () => {
     render(<AddNiggle />);
     const form = screen.getByLabelText('Niggle or illness').closest('form') as HTMLFormElement;
     expect(fireEvent.submit(form)).toBe(false);
-  });
-
-  it('styles the weather fields with the shared field classes', () => {
-    render(<WeatherLocationForm current={null} />);
-    expect(screen.getByLabelText('Weather place name')).toHaveClass(
-      'mt-1',
-      'w-full',
-      'rounded-lg',
-      'border-[var(--color-line)]'
-    );
-  });
-
-  it('handles the weather submit itself, so the browser does not reload the page', () => {
-    render(<WeatherLocationForm current={null} />);
-    const form = screen.getByRole('button', { name: 'Save location' }).closest('form');
-    expect(fireEvent.submit(form as HTMLFormElement)).toBe(false);
-  });
-
-  it('clears a field error once the coordinates are valid, so a server error shows instead', async () => {
-    fetchMock.mockResolvedValue(res(500));
-    render(<WeatherLocationForm current={null} />);
-    const submit = () =>
-      act(async () => {
-        fireEvent.submit(
-          screen.getByRole('button', { name: 'Save location' }).closest('form') as HTMLFormElement
-        );
-      });
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '120' } });
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe('Latitude must be a number from -90 to 90.');
-    fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '51.5' } });
-    fireEvent.change(screen.getByLabelText('Weather place name'), { target: { value: 'Home' } });
-    fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '-0.1' } });
-    await submit();
-    expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
   });
 
   it('sends a null expiry when the key date is never set and the form is saved', async () => {

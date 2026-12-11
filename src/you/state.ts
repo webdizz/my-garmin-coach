@@ -27,7 +27,7 @@ export interface YouState {
   garminKey: 'configured' | 'missing';
   /** Expiry of the Garmin key, from the date the user entered. `unknown` until it is set. */
   keyExpiry: KeyExpiry;
-  /** Where the forecast is fetched for, or null when weather is off. Coordinates are shown only in the form. */
+  /** Where the forecast is fetched for, or null when weather is off. */
   weatherLocation: { label: string; lat: number; lon: number } | null;
   /** When the forecast was last stored (ISO), or null when it never was. */
   weatherFetchedAt: string | null;

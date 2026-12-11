@@ -133,14 +133,14 @@ describe('You body', () => {
     expect(screen.queryByRole('button', { name: 'Remove location' })).toBeNull();
   });
 
-  it('offers place search above the manual coordinates fallback', async () => {
+  it('offers place search as the only way to set a location, with no manual form', async () => {
     await renderBody();
-    const search = screen.getByLabelText('Search for a place');
-    const manual = screen.getByText('Or enter coordinates manually');
-    expect(search.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(manual.compareDocumentPosition(screen.getByLabelText('Latitude'))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
+    expect(screen.getByLabelText('Search for a place')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Weather place name')).toBeNull();
+    expect(screen.queryByLabelText('Latitude')).toBeNull();
+    expect(screen.queryByLabelText('Longitude')).toBeNull();
+    expect(screen.queryByText('Or enter coordinates manually')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save location' })).toBeNull();
   });
 
   it('names the saved place with its forecast time', async () => {

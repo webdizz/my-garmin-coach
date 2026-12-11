@@ -3,6 +3,17 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## You screen: manual coordinates removed from the Weather card
+
+**Changed:**
+
+- The manual name/latitude/longitude form (`WeatherLocationForm`, `locationFromFields`) is gone. Place search is the only way to set the location.
+- New "Remove location" button (`RemoveLocation`), shown only when a location is set. It sends `setWeatherLocation` with `location: null`.
+
+**Gotchas:**
+
+- A place the geocoder does not return can no longer be set.
+
 ## You screen: place search for the weather location
 
 **Added:**
@@ -15,7 +26,7 @@ open the entry for the area you are touching.
 
 - The geocoding endpoint path and field names (`results[].name/latitude/longitude/admin1/country`) are unverified against a live response. Check once manually.
 - New outbound host: `geocoding-api.open-meteo.com`. Labels are cut to 60 characters to fit `parseWeatherLocation`.
-- The manual label/lat/lon form stays as a fallback ("Or enter coordinates manually").
+- The manual label/lat/lon form was kept as a fallback here and removed later (see the entry above).
 
 ## GC-52, GC-53, GC-54: Session phases and non-running templates
 
@@ -533,7 +544,7 @@ open the entry for the area you are touching.
 **Added:**
 
 - Migration `0007_panoramic_wolfpack` with `weather_day` (one row per local day: min/max °C, precip mm and %, max wind km/h, `fetchedAt`). `src/db/repos/weather-day.ts`: `upsert`, `range`, `latestFetchedAt`.
-- Setting `weather.location` (label, lat, lon). Set on the You screen, with a Weather section and a Save location form. Empty clears it, and weather is then off.
+- Setting `weather.location` (label, lat, lon). Set on the You screen, with a Weather section. Removing the location turns weather off.
 - `src/weather/`: `client.ts` (Open-Meteo `/v1/forecast`, host allowlist, 5 s timeout, strict parse), `refresh.ts` (`refreshWeather`: no location is a no-op), `schedule.ts` (fetch times are sync slots minus 1 h: 08:30, 17:00, 22:30 UTC), `index.ts` (`startWeatherScheduler`, started from `instrumentation.ts` before and independent of the Garmin key).
 - `src/plan/recommend/weather.ts`: `WEATHER_CONFIG` (wet at 1 mm or 60%, wind at 40 km/h), `classifyDay` (dry / wet / extreme, with causes and evidence).
 - `todayOptions` takes the forecast. Wet or extreme today: indoor families first, outdoor ranked lower with "Outdoor, ranked lower." Dry today before a wet tomorrow: outdoor options first. Weather is a first ranker over candidates the ceiling already filtered, so it never raises the ceiling. No forecast gives the same output as before.

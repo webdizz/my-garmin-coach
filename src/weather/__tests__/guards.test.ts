@@ -6,63 +6,9 @@ import { InputError } from '@/db/input-error';
 import { createTestDb } from '@/db/testing';
 import { settingsRepo } from '@/db/repos/settings';
 import { weatherDayRepo } from '@/db/repos/weather-day';
-import { locationFromFields } from '../input';
 import { parseWeatherLocation } from '../location';
 import { saveWeatherLocation } from '../store';
 import { refreshWeather } from '../refresh';
-
-const at = (lat: string, lon = '30') => locationFromFields({ label: 'Home', lat, lon });
-
-describe('form coordinate parsing', () => {
-  it('accepts the inclusive bounds and rejects just beyond them', () => {
-    expect(at('90', '180').ok).toBe(true);
-    expect(at('-90', '-180').ok).toBe(true);
-    expect(at('90.0001', '0').ok).toBe(false);
-    expect(at('0', '180.0001').ok).toBe(false);
-  });
-
-  it('takes a signed number and rejects text around it', () => {
-    expect(at('+50.5')).toEqual({ ok: true, location: { label: 'Home', lat: 50.5, lon: 30 } });
-    expect(at('x50').ok).toBe(false);
-    expect(at('50x').ok).toBe(false);
-    expect(at('5 0').ok).toBe(false);
-    expect(at('50.').ok).toBe(false);
-  });
-
-  it('accepts only a whole number of degrees or a decimal, never scientific or hex notation', () => {
-    expect(at('1e1').ok).toBe(false);
-    expect(at('0x10').ok).toBe(false);
-    expect(at('1.5.5').ok).toBe(false);
-  });
-
-  it('a single blank coordinate with a place name is an error, never a clear', () => {
-    expect(locationFromFields({ label: '', lat: '50', lon: '' }).ok).toBe(false);
-    expect(locationFromFields({ label: '', lat: '', lon: '30' }).ok).toBe(false);
-    expect(locationFromFields({ label: 'Home', lat: '', lon: '' }).ok).toBe(false);
-  });
-
-  it('treats whitespace-only fields as blank for the clear check', () => {
-    expect(locationFromFields({ label: '  ', lat: '   ', lon: ' ' })).toEqual({
-      ok: true,
-      location: null,
-    });
-  });
-
-  it('names the failing coordinate in the message', () => {
-    expect(at('91')).toEqual({ ok: false, error: 'Latitude must be a number from -90 to 90.' });
-    expect(at('0', '181')).toEqual({
-      ok: false,
-      error: 'Longitude must be a number from -180 to 180.',
-    });
-  });
-
-  it('asks for a place name when the coordinates are given without one', () => {
-    expect(locationFromFields({ label: '  ', lat: '50', lon: '30' })).toEqual({
-      ok: false,
-      error: 'Enter a place name, or clear all three fields.',
-    });
-  });
-});
 
 describe('server location parsing', () => {
   it('accepts the inclusive coordinate bounds', () => {
