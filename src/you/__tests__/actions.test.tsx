@@ -55,10 +55,14 @@ describe('FeelingPills', () => {
     render(<FeelingPills current="good" />);
     const good = screen.getByRole('button', { name: 'Good' });
     expect(good).toHaveAttribute('aria-pressed', 'true');
-    expect(good).toHaveClass('border-[var(--color-accent)]', 'text-[var(--color-accent)]');
+    expect(good).toHaveClass('btn', 'rounded-full');
     const rough = screen.getByRole('button', { name: 'Rough' });
     expect(rough).toHaveAttribute('aria-pressed', 'false');
-    expect(rough).toHaveClass('border-[var(--color-line)]', 'text-[var(--color-muted)]');
+    expect(rough).toHaveClass('btn', 'rounded-full');
+    for (const pill of [good, rough]) {
+      expect(pill).not.toHaveClass('border');
+      expect(pill).not.toHaveClass('text-[var(--color-muted)]');
+    }
   });
 
   it('saves the tapped feeling for today and refreshes the screen', async () => {
@@ -451,5 +455,19 @@ describe('PlaceSearch', () => {
       fireEvent.click(screen.getByRole('button', { name: /Solo/ }));
     });
     expect(screen.getByRole('alert')).toHaveTextContent(SAVE_ERROR);
+  });
+});
+
+describe('primary buttons', () => {
+  it('styles + Add and Save expiry as primary', () => {
+    render(
+      <>
+        <AddNiggle />
+        <KeyExpiryForm current={null} />
+      </>
+    );
+    for (const name of ['+ Add', 'Save expiry']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('btn', 'btn-primary', 'self-start');
+    }
   });
 });

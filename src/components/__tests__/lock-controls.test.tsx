@@ -27,6 +27,13 @@ describe('LockControls', () => {
     jest.useRealTimers();
   });
 
+  it('styles Lock now as a secondary button', () => {
+    render(<LockControls />);
+    const button = screen.getByRole('button', { name: 'Lock now' });
+    expect(button).toHaveClass('btn');
+    expect(button).not.toHaveClass('btn-primary');
+  });
+
   it('signs out and returns to /login when Lock now is clicked', async () => {
     render(<LockControls />);
     await act(async () => {

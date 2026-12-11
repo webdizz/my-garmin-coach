@@ -49,11 +49,7 @@ export function LockControls() {
   }, [lock]);
 
   return (
-    <button
-      type="button"
-      onClick={() => void lock()}
-      className="rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
-    >
+    <button type="button" onClick={() => void lock()} className="btn">
       Lock now
     </button>
   );

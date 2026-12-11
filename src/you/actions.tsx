@@ -53,11 +53,7 @@ export function FeelingPills({ current }: { current: string | null }) {
             onClick={() => {
               send({ action: 'feeling', feeling: f });
             }}
-            className={`rounded-full border px-3 py-1.5 text-[13px] ${
-              current === f
-                ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
-                : 'border-[var(--color-line)] text-[var(--color-muted)]'
-            }`}
+            className="btn rounded-full"
           >
             {LABEL[f]}
           </button>
@@ -100,11 +96,7 @@ export function AddNiggle() {
           className="mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]"
         />
       </label>
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
-      >
+      <button type="submit" disabled={pending} className="btn btn-primary self-start">
         + Add
       </button>
       {error && (
@@ -127,7 +119,7 @@ export function ResolveNiggle({ id, label }: { id: string; label: string }) {
       onClick={() => {
         send({ action: 'resolveNiggle', id });
       }}
-      className="rounded-full border border-[var(--color-line)] px-3 py-1 text-[12px] text-[var(--color-muted)]"
+      className="btn rounded-full py-1 text-[12px]"
     >
       Resolved
     </button>
@@ -155,7 +147,7 @@ export function RefreshNow() {
             router.refresh();
           });
         }}
-        className="rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)] disabled:opacity-60"
+        className="btn"
       >
         {pending ? 'Refreshing…' : 'Refresh now'}
       </button>
@@ -194,7 +186,7 @@ function PlaceResults({
             onClick={() => {
               onPick(p);
             }}
-            className="w-full rounded-lg border border-[var(--color-line)] p-2 text-left text-[13px]"
+            className="btn w-full p-2 text-left font-normal"
           >
             <span className="block text-[var(--color-text)]">{p.label}</span>
             <span className="block text-[12px] text-[var(--color-muted)]">
@@ -295,7 +287,7 @@ export function RemoveLocation() {
         onClick={() => {
           send({ action: 'setWeatherLocation', location: null });
         }}
-        className="rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
+        className="btn"
       >
         Remove location
       </button>
@@ -331,11 +323,7 @@ export function KeyExpiryForm({ current }: { current: string | null }) {
           className="mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]"
         />
       </label>
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
-      >
+      <button type="submit" disabled={pending} className="btn btn-primary self-start">
         Save expiry
       </button>
       {error && (
