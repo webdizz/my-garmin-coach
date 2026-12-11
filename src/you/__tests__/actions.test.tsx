@@ -6,6 +6,7 @@ import {
   KeyExpiryForm,
   RefreshNow,
   PlaceSearch,
+  RemoveLocation,
   ResolveNiggle,
   WeatherLocationForm,
 } from '../actions';
@@ -200,6 +201,47 @@ describe('RefreshNow', () => {
     await click('Refresh now');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RemoveLocation', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = fetchMock as typeof fetch;
+  });
+
+  it('posts a null location and refreshes the screen', async () => {
+    fetchMock.mockResolvedValue(res(201));
+    render(<RemoveLocation />);
+    await click('Remove location');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/you');
+    expect(bodyOf(0)).toEqual({ action: 'setWeatherLocation', location: null });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the save error when the server refuses, and does not refresh', async () => {
+    fetchMock.mockResolvedValue(res(500));
+    render(<RemoveLocation />);
+    await click('Remove location');
+    expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('is disabled while the removal is in flight', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<RemoveLocation />);
+    const button = screen.getByRole('button', { name: 'Remove location' });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    await act(async () => {
+      finish(res(201));
+    });
+    expect(button).toBeEnabled();
   });
 });
 

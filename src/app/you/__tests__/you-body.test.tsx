@@ -130,6 +130,7 @@ describe('You body', () => {
     expect(
       screen.getByText('Off. Set a place to use the forecast in today’s options.')
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove location' })).toBeNull();
   });
 
   it('offers place search above the manual coordinates fallback', async () => {
@@ -150,6 +151,7 @@ describe('You body', () => {
     });
     await renderBody();
     expect(screen.getByText('Home · forecast never')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove location' })).toBeInTheDocument();
   });
 
   it('shows "No sync yet" with the last pull and next pull times, and a refresh control', async () => {

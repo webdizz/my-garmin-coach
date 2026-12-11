@@ -284,6 +284,30 @@ export function PlaceSearch() {
   );
 }
 
+/** Clears the saved weather location, which turns the forecast off. */
+export function RemoveLocation() {
+  const { send, pending, error } = useYouAction();
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          send({ action: 'setWeatherLocation', location: null });
+        }}
+        className="rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)]"
+      >
+        Remove location
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Location for the weather forecast (GC-15). Empty fields clear it. Coordinates are personal data: never echoed. */
 export function WeatherLocationForm({
   current,
