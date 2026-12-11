@@ -118,7 +118,10 @@ export async function YouBody() {
               ? `${state.weatherLocation.label} · forecast ${formatLocal(state.weatherFetchedAt)}`
               : 'Off. Set a place to use the forecast in today’s options.'}
           </p>
-          {state.weatherLocation && <RemoveLocation />}
+          {state.weatherLocation && (
+            // Keyed by the saved place, so a new one drops an earlier removal error.
+            <RemoveLocation key={`${state.weatherLocation.lat},${state.weatherLocation.lon}`} />
+          )}
           <PlaceSearch />
         </div>
       </Section>

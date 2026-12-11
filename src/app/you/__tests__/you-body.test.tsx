@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createTestDb } from '@/db/testing';
 import type { Db } from '@/db/client';
 import { settingsRepo } from '@/db/repos/settings';
@@ -152,6 +152,24 @@ describe('You body', () => {
     await renderBody();
     expect(screen.getByText('Home · forecast never')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove location' })).toBeInTheDocument();
+  });
+
+  it('drops an earlier removal error once another place is saved', async () => {
+    // jsdom has no Response global; the action only reads `ok`.
+    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as typeof fetch;
+    const settings = settingsRepo(dbRef.db as Db);
+    await settings.set('weather.location', { lat: 51.5, lon: -0.12, label: 'Home' });
+    const { rerender } = await renderBody();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove location' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save. Try again.');
+
+    await settings.set('weather.location', { lat: 12.5, lon: -45.25, label: 'Testville' });
+    const body = await YouBody();
+    rerender(<main>{body}</main>);
+    expect(screen.getByText('Testville · forecast never')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows "No sync yet" with the last pull and next pull times, and a refresh control', async () => {
