@@ -60,3 +60,4 @@ reports/
 # local superpowers task artifacts (not source; also ignored by eslint)
 /docs/superpowers/tasks/
 .worktrees/
+.stryker-test-files.json
