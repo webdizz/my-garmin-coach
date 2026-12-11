@@ -25,6 +25,7 @@ describe('LoginForm', () => {
     render(<LoginForm />);
     const button = screen.getByRole('button', { name: UNLOCK });
     expect(button).toBeEnabled();
+    expect(button).toHaveClass('btn', 'btn-primary', 'w-full');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

@@ -25,7 +25,7 @@ export function LoginForm() {
         type="button"
         onClick={() => void unlock()}
         disabled={state === 'busy'}
-        className="mt-6 w-full rounded-xl bg-[var(--color-accent)] p-3.5 text-[15px] font-semibold text-[#10160a] disabled:opacity-60"
+        className="btn btn-primary mt-6 w-full rounded-xl p-3.5 text-[15px]"
       >
         {state === 'busy' ? 'Waiting for Face ID…' : 'Unlock with Face ID'}
       </button>

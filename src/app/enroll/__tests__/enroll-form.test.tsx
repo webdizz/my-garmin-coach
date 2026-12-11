@@ -27,6 +27,15 @@ describe('EnrollForm', () => {
     setFragment('');
   });
 
+  it('styles the create button as a full-width primary button', () => {
+    render(<EnrollForm />);
+    expect(screen.getByRole('button', { name: CREATE })).toHaveClass(
+      'btn',
+      'btn-primary',
+      'w-full'
+    );
+  });
+
   it('refuses to start without a token in the link, and says so', async () => {
     render(<EnrollForm />);
     await act(async () => {
