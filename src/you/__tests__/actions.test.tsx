@@ -459,6 +459,18 @@ describe('PlaceSearch', () => {
 });
 
 describe('primary buttons', () => {
+  it('styles Refresh now and Remove location as primary', () => {
+    render(
+      <>
+        <RefreshNow />
+        <RemoveLocation />
+      </>
+    );
+    for (const name of ['Refresh now', 'Remove location']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('btn', 'btn-primary');
+    }
+  });
+
   it('styles + Add and Save expiry as primary', () => {
     render(
       <>

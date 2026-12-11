@@ -49,7 +49,7 @@ export function LockControls() {
   }, [lock]);
 
   return (
-    <button type="button" onClick={() => void lock()} className="btn">
+    <button type="button" onClick={() => void lock()} className="btn btn-primary">
       Lock now
     </button>
   );

@@ -147,7 +147,7 @@ export function RefreshNow() {
             router.refresh();
           });
         }}
-        className="btn"
+        className="btn btn-primary"
       >
         {pending ? 'Refreshing…' : 'Refresh now'}
       </button>
@@ -287,7 +287,7 @@ export function RemoveLocation() {
         onClick={() => {
           send({ action: 'setWeatherLocation', location: null });
         }}
-        className="btn"
+        className="btn btn-primary"
       >
         Remove location
       </button>
