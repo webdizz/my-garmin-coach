@@ -93,7 +93,7 @@ describe('plan actions', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('styles the pick button with the accent colour and the undo button without it', () => {
+  it('styles the pick button as primary and the undo button as secondary', () => {
     render(
       <>
         <PickOption id="rest" label="Rest" />
@@ -102,8 +102,11 @@ describe('plan actions', () => {
     );
     const pick = screen.getByRole('button', { name: 'Pick Rest' });
     const undo = screen.getByRole('button', { name: 'Undo' });
-    expect(pick).toHaveClass('rounded-lg', 'self-start', 'text-[var(--color-accent)]');
-    expect(undo).toHaveClass('rounded-lg', 'self-start');
-    expect(undo).not.toHaveClass('text-[var(--color-accent)]');
+    expect(pick).toHaveClass('btn', 'btn-primary', 'self-start');
+    expect(undo).toHaveClass('btn', 'self-start');
+    expect(undo).not.toHaveClass('btn-primary');
+    for (const leftover of ['border', 'text-[var(--color-muted)]', 'rounded-lg']) {
+      expect(pick).not.toHaveClass(leftover);
+    }
   });
 });

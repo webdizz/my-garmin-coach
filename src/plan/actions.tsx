@@ -41,9 +41,6 @@ function usePlanAction() {
   return { send, pending, error };
 }
 
-const BUTTON =
-  'rounded-lg border border-[var(--color-line)] px-3 py-1.5 text-[13px] text-[var(--color-muted)] disabled:opacity-60';
-
 /** Picks one of today's options. The server checks the id against today's list. */
 export function PickOption({ id, label }: { id: string; label: string }) {
   const { send, pending, error } = usePlanAction();
@@ -56,7 +53,7 @@ export function PickOption({ id, label }: { id: string; label: string }) {
         onClick={() => {
           send({ action: 'pick', id });
         }}
-        className={`${BUTTON} self-start text-[var(--color-accent)]`}
+        className="btn btn-primary self-start"
       >
         Pick
       </button>
@@ -80,7 +77,7 @@ export function UndoPick() {
         onClick={() => {
           send({ action: 'unpick' });
         }}
-        className={`${BUTTON} self-start`}
+        className="btn self-start"
       >
         Undo
       </button>
