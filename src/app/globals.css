@@ -34,9 +34,9 @@ body {
 /* Shared button style (.btn, .btn-primary). In the components layer so Tailwind utilities can adjust size and layout. */
 @layer components {
   .btn {
-    border: 1px solid var(--color-dimmed);
-    background-color: var(--color-surface-2);
-    color: var(--color-text);
+    border: 1px solid rgb(196 242 74 / 0.5);
+    background-color: rgb(196 242 74 / 0.14);
+    color: var(--color-accent);
     border-radius: var(--radius-md);
     padding: 6px 12px;
     font-size: 13px;

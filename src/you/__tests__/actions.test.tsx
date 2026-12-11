@@ -459,6 +459,14 @@ describe('PlaceSearch', () => {
 });
 
 describe('primary buttons', () => {
+  it('styles Resolved as primary', () => {
+    render(<ResolveNiggle id="01ABC" label="Calf" />);
+    expect(screen.getByRole('button', { name: 'Mark Calf resolved' })).toHaveClass(
+      'btn',
+      'btn-primary'
+    );
+  });
+
   it('styles Refresh now and Remove location as primary', () => {
     render(
       <>

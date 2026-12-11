@@ -119,7 +119,7 @@ export function ResolveNiggle({ id, label }: { id: string; label: string }) {
       onClick={() => {
         send({ action: 'resolveNiggle', id });
       }}
-      className="btn rounded-full py-1 text-[12px]"
+      className="btn btn-primary rounded-full py-1 text-[12px]"
     >
       Resolved
     </button>
