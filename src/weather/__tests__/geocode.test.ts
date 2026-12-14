@@ -2,6 +2,7 @@
 jest.mock('server-only', () => ({}));
 
 import { GEOCODE_HOST, GeocodeError, parsePlaces, searchPlaces } from '../geocode';
+import { parseWeatherLocation } from '../location';
 
 // Synthetic payload shaped like Open-Meteo /v1/search (values invented).
 const BODY = {
@@ -105,5 +106,25 @@ describe('parsePlaces', () => {
     });
     expect(q.label).toHaveLength(60);
     expect(q.region).toBe('Land');
+  });
+});
+
+describe('a tapped place becomes the saved weather location', () => {
+  // The You screen sends { label, lat, lon } from a Place; the region is display only.
+  it('keeps the label and coordinates the server accepts, and drops the region', () => {
+    const [place] = parsePlaces(BODY);
+    expect(parseWeatherLocation({ label: place.label, lat: place.lat, lon: place.lon })).toEqual({
+      label: 'Testville',
+      lat: 12.5,
+      lon: -45.25,
+    });
+  });
+
+  it('cuts a long provider name to a label the saved location accepts', () => {
+    const [place] = parsePlaces({
+      results: [{ name: 'x'.repeat(100), latitude: 1, longitude: 2 }],
+    });
+    const saved = parseWeatherLocation({ label: place.label, lat: place.lat, lon: place.lon });
+    expect(saved?.label).toHaveLength(60);
   });
 });
