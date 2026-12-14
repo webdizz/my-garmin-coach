@@ -3,6 +3,7 @@ import { getDb } from '@/db';
 import { settingsRepo } from '@/db/repos/settings';
 import { youProfileRepo, parseFeeling } from '@/db/repos/you-profile';
 import { parseKeyExpiry } from '@/you/key-expiry';
+import { parseContext, saveContext } from '@/you/context';
 import { localDay } from '@/you/state';
 import { parseWeatherLocation } from '@/weather/location';
 import { saveWeatherLocation } from '@/weather/store';
@@ -68,6 +69,11 @@ export async function POST(request: Request) {
         const settings = settingsRepo(await getDb());
         if (expiresOn === null) await settings.delete('garmin.keyExpiresOn');
         else await settings.set('garmin.keyExpiresOn', expiresOn);
+        return Response.json({ ok: true }, { status: 201 });
+      }
+      case 'setContext': {
+        const value = parseContext(input.context);
+        await saveContext(await getDb(), value);
         return Response.json({ ok: true }, { status: 201 });
       }
       case 'setWeatherLocation': {

@@ -140,6 +140,72 @@ describe('/api/you POST', () => {
     expect(await settings.get('garmin.keyExpiresOn')).toBeUndefined();
   });
 
+  describe('setContext', () => {
+    const contextOf = async () => settingsRepo(requireDb()).get('you.context');
+
+    it('saves the trimmed context with 201', async () => {
+      const res = await POST(post({ action: 'setContext', context: '  Training for a half  ' }));
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(await contextOf()).toBe('Training for a half');
+    });
+
+    it('replaces an earlier context on a second save', async () => {
+      await POST(post({ action: 'setContext', context: 'first' }));
+      await POST(post({ action: 'setContext', context: 'second' }));
+      expect(await contextOf()).toBe('second');
+    });
+
+    it('clears the context when given an empty or whitespace-only string', async () => {
+      await POST(post({ action: 'setContext', context: 'something' }));
+      const res = await POST(post({ action: 'setContext', context: '   ' }));
+      expect(res.status).toBe(201);
+      expect(await contextOf()).toBeUndefined();
+    });
+
+    it('rejects a context over the length limit and stores nothing', async () => {
+      const res = await POST(post({ action: 'setContext', context: 'x'.repeat(4001) }));
+      expect(res.status).toBe(400);
+      expect(await contextOf()).toBeUndefined();
+    });
+
+    it('rejects a missing, null or numeric context and stores nothing', async () => {
+      for (const body of [
+        { action: 'setContext' },
+        { action: 'setContext', context: null },
+        { action: 'setContext', context: 42 },
+      ]) {
+        const res = await POST(post(body));
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: 'context must be a string' });
+      }
+      expect(await contextOf()).toBeUndefined();
+    });
+
+    it('does not echo the submitted text in the 400 body', async () => {
+      const res = await POST(
+        post({ action: 'setContext', context: 'PRIVATE-' + 'x'.repeat(4001) })
+      );
+      expect(res.status).toBe(400);
+      expect(await res.text()).not.toContain('PRIVATE');
+    });
+
+    it('refuses without a session, before touching the DB', async () => {
+      denied.mockResolvedValue(Response.json({ error: 'unauthorized' }, { status: 401 }));
+      const res = await POST(post({ action: 'setContext', context: 'hello' }));
+      expect(res.status).toBe(401);
+      expect(await contextOf()).toBeUndefined();
+    });
+
+    it('refuses a cross-site origin with 403 and stores nothing', async () => {
+      const res = await POST(
+        post({ action: 'setContext', context: 'hello' }, { origin: 'https://evil.example' })
+      );
+      expect(res.status).toBe(403);
+      expect(await contextOf()).toBeUndefined();
+    });
+  });
+
   describe('setWeatherLocation', () => {
     const here = { lat: 51.5, lon: -0.12, label: '  London  ' };
 
