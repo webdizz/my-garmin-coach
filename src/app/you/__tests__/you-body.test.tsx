@@ -53,6 +53,7 @@ describe('You body', () => {
       'Niggles and illness',
       'Goal',
       'Training slots',
+      'Your situation',
       'Weather',
       'Data',
       'Security',
@@ -123,6 +124,24 @@ describe('You body', () => {
     await renderBody();
     expect(screen.getByText('Tue · run')).toBeInTheDocument();
     expect(screen.getByText('07:00–08:30')).toBeInTheDocument();
+  });
+
+  it('shows the saved situation text in the context box', async () => {
+    await settingsRepo(dbRef.db as Db).set('you.context', 'Recovering from a cold');
+    await renderBody();
+    expect(screen.getByRole('heading', { name: 'Your situation' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/About you/)).toHaveValue('Recovering from a cold');
+  });
+
+  it('leaves the situation box empty when no context is saved', async () => {
+    await renderBody();
+    expect(screen.getByLabelText(/About you/)).toHaveValue('');
+  });
+
+  it('keeps the Goal and Training slots headings beside the situation section', async () => {
+    await renderBody();
+    expect(screen.getByRole('heading', { name: 'Goal' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Training slots' })).toBeInTheDocument();
   });
 
   it('says the forecast is off until a place is set', async () => {

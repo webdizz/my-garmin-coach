@@ -5,6 +5,7 @@ import { getSyncService } from '@/sync';
 import { AUTO_LOCK_MINUTES, LockControls } from '@/components/lock-controls';
 import {
   AddNiggle,
+  ContextForm,
   FeelingPills,
   KeyExpiryForm,
   RefreshNow,
@@ -109,6 +110,10 @@ export async function YouBody() {
             ))}
           </ul>
         )}
+      </Section>
+
+      <Section title="Your situation">
+        <ContextForm current={state.context} />
       </Section>
 
       <Section title="Weather">
