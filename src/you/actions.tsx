@@ -179,8 +179,8 @@ function PlaceResults({
   }
   return (
     <ul className="flex flex-col gap-1">
-      {places.map((p) => (
-        <li key={`${p.label}|${p.lat}|${p.lon}`}>
+      {places.map((p, i) => (
+        <li key={`${i}|${p.label}|${p.lat}|${p.lon}`}>
           <button
             type="button"
             disabled={disabled}
@@ -248,7 +248,14 @@ export function PlaceSearch() {
           type="search"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
+            const next = e.target.value;
+            setQuery(next);
+            // A new term retires the old matches and any failed search, so neither stays tappable or
+            // visible. Whitespace-only edits keep the term, so they keep the results.
+            if (next.trim() !== term) {
+              setPlaces(null);
+              setSearchError(null);
+            }
           }}
           maxLength={80}
           className="mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]"
@@ -305,6 +312,12 @@ export function RemoveLocation() {
 export function ContextForm({ current }: { current: string | null }) {
   const { send, pending, error } = useYouAction();
   const [value, setValue] = useState(current ?? '');
+  const [synced, setSynced] = useState(current);
+  // Adopt a new saved value during render (the screen refreshed with it), not in an effect.
+  if (current !== synced) {
+    setSynced(current);
+    setValue(current ?? '');
+  }
   return (
     <form
       className="flex flex-col gap-2"
@@ -315,6 +328,8 @@ export function ContextForm({ current }: { current: string | null }) {
     >
       <label className="text-[12px] text-[var(--color-muted)]">
         About you (context for the assistant)
+        {/* maxLength counts raw characters; the server caps after trimming, so spaces at the ends
+            count here but not there. The server never rejects what this box allows. */}
         <textarea
           maxLength={CONTEXT_MAX_LENGTH}
           value={value}

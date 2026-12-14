@@ -289,6 +289,12 @@ describe('ContextForm', () => {
     expect(box()).toHaveValue('');
   });
 
+  it('shows the saved context again when the screen refreshes with a new value', () => {
+    const { rerender } = render(<ContextForm current="Old" />);
+    rerender(<ContextForm current="Saved by the server" />);
+    expect(box()).toHaveValue('Saved by the server');
+  });
+
   it('limits the context to 4000 characters', () => {
     render(<ContextForm current={null} />);
     expect(box()).toHaveAttribute('maxLength', '4000');
@@ -496,6 +502,36 @@ describe('PlaceSearch', () => {
     await advance(300);
     type('t');
     expect(screen.queryByText('Testville')).not.toBeInTheDocument();
+  });
+
+  it('drops the previous results as soon as the query changes, so none is tappable for the old term', async () => {
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    type('tex');
+    expect(screen.queryByText('Testville')).not.toBeInTheDocument();
+  });
+
+  it('renders every result, including two identical ones', async () => {
+    fetchMock.mockResolvedValue({
+      ...res(200),
+      json: async () => ({ places: [PLACES[1], PLACES[1]] }),
+    });
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getAllByRole('button', { name: /Solo/ })).toHaveLength(2);
+  });
+
+  it('clears a failed search alert once the query is shortened', async () => {
+    fetchMock.mockResolvedValue(res(502));
+    render(<PlaceSearch />);
+    type('te');
+    await advance(300);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    type('t');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows the save error when saving fails', async () => {
