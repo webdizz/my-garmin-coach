@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   AddNiggle,
+  ContextForm,
   FeelingPills,
   KeyExpiryForm,
   RefreshNow,
@@ -266,6 +267,57 @@ describe('KeyExpiryForm', () => {
     render(<KeyExpiryForm current={null} />);
     await click('Save expiry');
     expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
+  });
+});
+
+describe('ContextForm', () => {
+  const LABEL = 'About you (context for the assistant)';
+  const box = () => screen.getByLabelText<HTMLTextAreaElement>(LABEL);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = fetchMock as typeof fetch;
+  });
+
+  it('pre-fills the textarea from the saved context', () => {
+    render(<ContextForm current="Runs 3x a week" />);
+    expect(box()).toHaveValue('Runs 3x a week');
+  });
+
+  it('starts empty when there is no saved context', () => {
+    render(<ContextForm current={null} />);
+    expect(box()).toHaveValue('');
+  });
+
+  it('limits the context to 4000 characters', () => {
+    render(<ContextForm current={null} />);
+    expect(box()).toHaveAttribute('maxLength', '4000');
+  });
+
+  it('posts the edited context as a setContext action', async () => {
+    fetchMock.mockResolvedValue(res(200));
+    render(<ContextForm current="Old" />);
+    fireEvent.change(box(), { target: { value: 'Knee rehab in May' } });
+    await act(async () => {
+      fireEvent.submit(box().closest('form') as HTMLFormElement);
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/you');
+    expect(bodyOf(0)).toEqual({ action: 'setContext', context: 'Knee rehab in May' });
+  });
+
+  it('refreshes the screen after a successful save', async () => {
+    fetchMock.mockResolvedValue(res(200));
+    render(<ContextForm current={null} />);
+    await click('Save context');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the exact save error and does not refresh when the server refuses', async () => {
+    fetchMock.mockResolvedValue(res(400));
+    render(<ContextForm current={null} />);
+    await click('Save context');
+    expect(screen.getByRole('alert').textContent).toBe(SAVE_ERROR);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

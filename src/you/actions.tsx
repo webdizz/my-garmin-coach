@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { FEELINGS } from './format';
+import { CONTEXT_MAX_LENGTH } from '@/you/context-limits';
 import type { Place } from '@/weather/input';
 
 type Post = { action: string } & Record<string, unknown>;
@@ -297,6 +298,42 @@ export function RemoveLocation() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Free-text context for the assistant. Saved as typed; the server trims and caps it. */
+export function ContextForm({ current }: { current: string | null }) {
+  const { send, pending, error } = useYouAction();
+  const [value, setValue] = useState(current ?? '');
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send({ action: 'setContext', context: value });
+      }}
+    >
+      <label className="text-[12px] text-[var(--color-muted)]">
+        About you (context for the assistant)
+        <textarea
+          maxLength={CONTEXT_MAX_LENGTH}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+          }}
+          rows={4}
+          className="mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]"
+        />
+      </label>
+      <button type="submit" disabled={pending} className="btn btn-primary self-start">
+        Save context
+      </button>
+      {error && (
+        <p role="alert" className="text-[13px] text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
