@@ -78,7 +78,6 @@ const config = {
     '/.unipi',
     '/.unipi-workspace.json',
     '/.stryker-cache',
-    '/.stryker-test-files.json',
   ],
   ignoreStatic: false,
 };

@@ -11,8 +11,6 @@ const config = await baseConfig();
 const strykerJestConfig = {
   ...config,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
-  // Runs only the test files that hold a mutant's covering tests (see the file's header).
-  testSequencer: '<rootDir>/scripts/stryker-test-sequencer.mjs',
 };
 
 export default strykerJestConfig;
