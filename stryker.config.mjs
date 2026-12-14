@@ -5,16 +5,14 @@
 // Add parser and conversion modules to `mutate` as they land in src/.
 import { availableParallelism } from 'node:os';
 
-// Workers scale with the machine: one per core, capped at 10 (the most measured stable).
-// Stryker gives half to TypeScript checkers and half to Jest runners; the checkers are the
-// bottleneck, so every extra pair counts. On a 10-core / 32 GB Mac, 13 files / 1228 mutants:
-// concurrency 8 took 6m54s, 10 took 4m50s, same score.
-// Override with STRYKER_CONCURRENCY=<n>.
+// Workers scale with the machine: leave one core for the OS/Jest parent, cap at 8
+// (beyond that the TypeScript checker and Jest startup dominate and workers crash).
+// Override with STRYKER_CONCURRENCY=<n> on a machine with more memory or cores.
 const override = Number.parseInt(process.env.STRYKER_CONCURRENCY ?? '', 10);
 const concurrency =
   Number.isInteger(override) && override > 0
     ? override
-    : Math.max(1, Math.min(10, availableParallelism()));
+    : Math.max(1, Math.min(8, availableParallelism() - 1));
 
 const config = {
   testRunner: 'jest',
@@ -53,6 +51,8 @@ const config = {
   tempDirName: '.stryker-tmp',
   // Keep the sandbox to what tests need: faster copy, and no secrets or personal health data
   // (.env, data/, fixtures/) left behind in .stryker-tmp when a run is interrupted.
+  // Constraint: no test may read a repo path listed here (checked: src/**/__tests__ read only
+  // os.tmpdir() paths). A test that needs one of these must copy it into the sandbox first.
   ignorePatterns: [
     '/.env*',
     '/data',
