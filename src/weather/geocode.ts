@@ -2,8 +2,10 @@ import 'server-only';
 import type { Place } from './input';
 
 /**
- * Place search through Open-Meteo geocoding (no key). The endpoint path and field names come from the
- * public docs and are UNVERIFIED against a live response (AGENTS.md): confirm before relying on them.
+ * Place search through Open-Meteo geocoding (no key). Path `/v1/search` and the fields `name`,
+ * `latitude`, `longitude`, `admin1`, `country` were checked against a live response on 2026-12-14.
+ * Labels are requested in English (`language=en`): a chosen default, not a spec requirement. Change
+ * that parameter here if the owner wants local place names.
  */
 export const GEOCODE_HOST = 'geocoding-api.open-meteo.com';
 const SEARCH_PATH = '/v1/search';
@@ -21,8 +23,6 @@ function searchUrl(query: string): string {
   url.searchParams.set('count', '8');
   url.searchParams.set('language', 'en');
   url.searchParams.set('format', 'json');
-  // Stryker disable next-line ConditionalExpression,StringLiteral: host is a constant above; guard is defence in depth
-  if (url.host !== GEOCODE_HOST) throw new GeocodeError('host not allowed');
   return url.toString();
 }
 

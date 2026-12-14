@@ -24,7 +24,7 @@ open the entry for the area you are touching.
 
 **Gotchas:**
 
-- The geocoding endpoint path and field names (`results[].name/latitude/longitude/admin1/country`) are unverified against a live response. Check once manually.
+- The geocoding endpoint path and field names (`results[].name/latitude/longitude/admin1/country`) were checked against a live response on 2026-12-14. An empty match returns no `results` key, which parses as no places.
 - New outbound host: `geocoding-api.open-meteo.com`. Labels are cut to 60 characters to fit `parseWeatherLocation`.
 - The manual label/lat/lon form was kept as a fallback here and removed later (see the entry above).
 
