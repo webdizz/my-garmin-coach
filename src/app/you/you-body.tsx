@@ -125,7 +125,9 @@ export async function YouBody() {
           </p>
           {state.weatherLocation && (
             // Keyed by the saved place, so a new one drops an earlier removal error.
-            <RemoveLocation key={`${state.weatherLocation.lat},${state.weatherLocation.lon}`} />
+            <RemoveLocation
+              key={`${state.weatherLocation.label}|${state.weatherLocation.lat},${state.weatherLocation.lon}`}
+            />
           )}
           <PlaceSearch />
         </div>

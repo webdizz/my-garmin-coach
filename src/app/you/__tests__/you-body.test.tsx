@@ -37,10 +37,14 @@ async function renderBody() {
 }
 
 describe('You body', () => {
+  const originalFetch = global.fetch;
   beforeEach(async () => {
     dbRef.db = await createTestDb();
     loginRef.garminKey = 'configured';
     syncRef.running = false;
+  });
+  afterEach(() => {
+    global.fetch = originalFetch;
   });
 
   it('lays out the sections in order under the You heading', async () => {
@@ -188,6 +192,24 @@ describe('You body', () => {
     const body = await YouBody();
     rerender(<main>{body}</main>);
     expect(screen.getByText('Testville · forecast never')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops a removal error when the place changes to a different label at the same coordinates', async () => {
+    // Same coordinates, different place: the keyed button must remount so the stale alert goes.
+    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as typeof fetch;
+    const settings = settingsRepo(dbRef.db as Db);
+    await settings.set('weather.location', { lat: 51.5, lon: -0.12, label: 'Home' });
+    const { rerender } = await renderBody();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove location' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save. Try again.');
+
+    await settings.set('weather.location', { lat: 51.5, lon: -0.12, label: 'Office' });
+    const body = await YouBody();
+    rerender(<main>{body}</main>);
+    expect(screen.getByText('Office · forecast never')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

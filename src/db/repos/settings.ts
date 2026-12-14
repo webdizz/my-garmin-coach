@@ -9,7 +9,7 @@ export interface SettingsMap {
   'sync.hour': number;
   /** Garmin personal API key expiry (YYYY-MM-DD), typed in from the Garmin web UI. */
   'garmin.keyExpiresOn': string;
-  /** Free-text context the You assistant gets about the owner. Unset = none. Personal data: never logged. */
+  /** Free-text context about the owner, stored for a future assistant consumer (none reads it yet). Unset = none. Personal data: never logged. */
   'you.context': string;
   /** Weather limits the plan judges slots against (GC-30). Unset = no judgement (`ok` null). */
   'weather.limits': WeatherLimits;
