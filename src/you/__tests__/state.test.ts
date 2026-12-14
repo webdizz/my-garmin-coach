@@ -4,6 +4,7 @@ import { youProfileRepo } from '@/db/repos/you-profile';
 import { syncRunRepo } from '@/db/repos/sync-run';
 import { settingsRepo } from '@/db/repos/settings';
 import { localDay, getYouState } from '../state';
+import { parseContext, saveContext } from '../context';
 
 jest.mock('server-only', () => ({}));
 
@@ -79,6 +80,22 @@ describe('getYouState', () => {
     await settingsRepo(db).set('garmin.keyExpiresOn', '2030-03-15');
     const state = await getYouState(db, { running: false, garminKey: 'configured', now: NOON });
     expect(state.keyExpiry).toEqual({ state: 'expiring', expiresOn: '2030-03-15', daysLeft: 5 });
+  });
+
+  it('returns the saved context trimmed', async () => {
+    const db = await createTestDb();
+    await saveContext(db, parseContext('  Sore knee after hills  '));
+    const state = await getYouState(db, { running: false, garminKey: 'configured', now: NOON });
+    expect(state.context).toBe('Sore knee after hills');
+  });
+
+  it('reports the context as null when none is saved', async () => {
+    const state = await getYouState(await createTestDb(), {
+      running: false,
+      garminKey: 'configured',
+      now: NOON,
+    });
+    expect(state.context).toBeNull();
   });
 
   it('reports the key expiry as unknown when no date is set', async () => {

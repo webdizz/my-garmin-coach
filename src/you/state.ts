@@ -31,6 +31,8 @@ export interface YouState {
   weatherLocation: { label: string; lat: number; lon: number } | null;
   /** When the forecast was last stored (ISO), or null when it never was. */
   weatherFetchedAt: string | null;
+  /** The saved free-text context (trimmed), or null when none is saved. */
+  context: string | null;
 }
 
 /** Local calendar day as YYYY-MM-DD, using the server's local timezone. */
@@ -72,16 +74,18 @@ export async function getYouState(
   const now = opts.now ?? new Date();
   const today = localDay(now);
   const repo = youProfileRepo(db);
-  const [checkin, niggles, goal, slots, sync, expiresOn, location, weatherAt] = await Promise.all([
-    repo.feelingOn(today),
-    repo.activeNiggles(),
-    repo.activeGoal(),
-    repo.activeSlots(),
-    getSyncStatus(db, { running: opts.running, now }),
-    settingsRepo(db).get('garmin.keyExpiresOn'),
-    settingsRepo(db).get('weather.location'),
-    weatherDayRepo(db).latestFetchedAt(),
-  ]);
+  const [checkin, niggles, goal, slots, sync, expiresOn, location, weatherAt, savedContext] =
+    await Promise.all([
+      repo.feelingOn(today),
+      repo.activeNiggles(),
+      repo.activeGoal(),
+      repo.activeSlots(),
+      getSyncStatus(db, { running: opts.running, now }),
+      settingsRepo(db).get('garmin.keyExpiresOn'),
+      settingsRepo(db).get('weather.location'),
+      weatherDayRepo(db).latestFetchedAt(),
+      settingsRepo(db).get('you.context'),
+    ]);
   return {
     today,
     feeling: checkin?.feeling ?? null,
@@ -102,5 +106,6 @@ export async function getYouState(
       ? { label: location.label, lat: location.lat, lon: location.lon }
       : null,
     weatherFetchedAt: weatherAt ? weatherAt.toISOString() : null,
+    context: savedContext ?? null,
   };
 }
