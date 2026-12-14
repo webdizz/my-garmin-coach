@@ -83,4 +83,19 @@ describe('/api/you/places POST', () => {
     const text = await res.text();
     expect(text).toBe('{"error":"place search failed"}');
   });
+
+  it('refuses a body over the size bound before parsing it', async () => {
+    const res = await POST(post({ query: 'abc', pad: 'x'.repeat(5000) }));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'body too large' });
+    expect(searchMock).not.toHaveBeenCalled();
+  });
+
+  // Last on purpose: the limiter is per process, so this spends the shared budget for the file.
+  it('stops searching once the per-process budget is spent', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 30; i++) statuses.push((await POST(post({ query: 'abc' }))).status);
+    expect(statuses).toContain(429);
+    expect(searchMock.mock.calls.length).toBeLessThanOrEqual(20);
+  });
 });
