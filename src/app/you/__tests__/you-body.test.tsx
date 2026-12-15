@@ -56,7 +56,6 @@ describe('You body', () => {
       'Today',
       'Niggles and illness',
       'Goal',
-      'Training slots',
       'Your situation',
       'Weather',
       'Data',
@@ -94,7 +93,7 @@ describe('You body', () => {
     expect(screen.queryByText('None active.')).toBeNull();
   });
 
-  it('says no goal is set, or shows the event, date and target', async () => {
+  it('says no goal is set, or shows the event and date', async () => {
     const { unmount } = await renderBody();
     expect(screen.getByText('No goal set.')).toBeInTheDocument();
     unmount();
@@ -102,32 +101,15 @@ describe('You body', () => {
     await youProfileRepo(dbRef.db as Db).setGoal({
       event: 'Half marathon',
       date: '2030-10-12',
-      target: '1:45',
     });
     await renderBody();
-    expect(screen.getByText('Half marathon · 2030-10-12 · 1:45')).toBeInTheDocument();
+    expect(screen.getByText('Half marathon · 2030-10-12')).toBeInTheDocument();
   });
 
   it('shows a goal without a target as event and date only', async () => {
     await youProfileRepo(dbRef.db as Db).setGoal({ event: 'Ten K', date: '2030-05-01' });
     await renderBody();
     expect(screen.getByText('Ten K · 2030-05-01')).toBeInTheDocument();
-  });
-
-  it('says there are no training slots, or lists each with its weekday, kind and time', async () => {
-    const { unmount } = await renderBody();
-    expect(screen.getByText('No slots yet.')).toBeInTheDocument();
-    unmount();
-
-    await youProfileRepo(dbRef.db as Db).addSlot({
-      weekday: 2,
-      start: '07:00',
-      end: '08:30',
-      kind: 'run',
-    });
-    await renderBody();
-    expect(screen.getByText('Tue · run')).toBeInTheDocument();
-    expect(screen.getByText('07:00–08:30')).toBeInTheDocument();
   });
 
   it('shows the saved situation text in the context box', async () => {
@@ -142,10 +124,10 @@ describe('You body', () => {
     expect(screen.getByLabelText(/About you/)).toHaveValue('');
   });
 
-  it('keeps the Goal and Training slots headings beside the situation section', async () => {
+  it('keeps the Goal heading and drops Training slots beside the situation section', async () => {
     await renderBody();
     expect(screen.getByRole('heading', { name: 'Goal' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Training slots' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Training slots' })).not.toBeInTheDocument();
   });
 
   it('says the forecast is off until a place is set', async () => {

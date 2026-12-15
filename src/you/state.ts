@@ -20,7 +20,6 @@ export interface YouState {
     startedOn: string;
   }[];
   goal: { event: string; date: string; target: string | null } | null;
-  slots: { id: string; weekday: number; start: string; end: string; kind: string }[];
   sync: { state: SyncStatus['state']; lastSuccessAt: string | null; nextPullAt: string };
   /** True when Garmin rejected the key on the latest pulls (401), whatever the typed expiry date says. */
   keyInvalid: boolean;
@@ -74,12 +73,11 @@ export async function getYouState(
   const now = opts.now ?? new Date();
   const today = localDay(now);
   const repo = youProfileRepo(db);
-  const [checkin, niggles, goal, slots, sync, expiresOn, location, weatherAt, savedContext] =
+  const [checkin, niggles, goal, sync, expiresOn, location, weatherAt, savedContext] =
     await Promise.all([
       repo.feelingOn(today),
       repo.activeNiggles(),
       repo.activeGoal(),
-      repo.activeSlots(),
       getSyncStatus(db, { running: opts.running, now }),
       settingsRepo(db).get('garmin.keyExpiresOn'),
       settingsRepo(db).get('weather.location'),
@@ -91,13 +89,6 @@ export async function getYouState(
     feeling: checkin?.feeling ?? null,
     niggles: niggles.map(toNiggle),
     goal: goal ? { event: goal.event, date: goal.date, target: goal.target } : null,
-    slots: slots.map((s) => ({
-      id: s.id,
-      weekday: s.weekday,
-      start: s.start,
-      end: s.end,
-      kind: s.kind,
-    })),
     sync: { state: sync.state, lastSuccessAt: sync.lastSuccessAt, nextPullAt: sync.nextPullAt },
     keyInvalid: sync.keyInvalid.count > 0,
     garminKey: opts.garminKey,

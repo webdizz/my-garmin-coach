@@ -3,6 +3,19 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-58: You screen: manageable Goal, Training slots removed
+
+**Changed:**
+
+- `GoalForm` (event and date) sets, replaces or clears the goal. `POST /api/you` gained `clearGoal`; `youProfileRepo.clearGoal()` deactivates the active goal.
+- The Training slots section is gone, and `slots` with it from `YouState`.
+
+**Gotchas:**
+
+- The form has no target field, so saving a goal drops any existing `target`. The column and `setGoal`'s `target` input remain.
+- The `training_slot` table and `addSlot`/`activeSlots` stay, unused by the screen.
+- Unsaved goal edits are overwritten if the saved goal changes while the form is open (review CR-001, accepted).
+
 ## You screen: manual coordinates removed from the Weather card
 
 **Changed:**

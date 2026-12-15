@@ -7,13 +7,14 @@ import {
   AddNiggle,
   ContextForm,
   FeelingPills,
+  GoalForm,
   KeyExpiryForm,
   RefreshNow,
   ResolveNiggle,
   PlaceSearch,
   RemoveLocation,
 } from '@/you/actions';
-import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
+import { formatLocal, keyExpiryLabel } from '@/you/format';
 import { getYouState } from '@/you/state';
 
 const SYNC_LABEL: Record<string, string> = {
@@ -83,33 +84,7 @@ export async function YouBody() {
       </Section>
 
       <Section title="Goal">
-        {state.goal ? (
-          <p className="text-[14px]">
-            {state.goal.event} · {state.goal.date}
-            {state.goal.target ? ` · ${state.goal.target}` : ''}
-          </p>
-        ) : (
-          <p className="text-[13px] text-[var(--color-muted)]">No goal set.</p>
-        )}
-      </Section>
-
-      <Section title="Training slots">
-        {state.slots.length === 0 ? (
-          <p className="text-[13px] text-[var(--color-muted)]">No slots yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2 text-[14px]">
-            {state.slots.map((s) => (
-              <li key={s.id} className="flex justify-between">
-                <span>
-                  {WEEKDAYS[s.weekday]} · {s.kind}
-                </span>
-                <span className="font-mono text-[var(--color-muted)]">
-                  {s.start}–{s.end}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <GoalForm current={state.goal} />
       </Section>
 
       <Section title="Your situation">

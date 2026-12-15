@@ -64,6 +64,9 @@ export async function POST(request: Request) {
       case 'setGoal':
         await repo.setGoal({ event: input.event, date: input.date, target: input.target });
         return Response.json({ ok: true }, { status: 201 });
+      case 'clearGoal':
+        await repo.clearGoal();
+        return Response.json({ ok: true });
       case 'setKeyExpiry': {
         const expiresOn = parseKeyExpiry(input.expiresOn);
         const settings = settingsRepo(await getDb());

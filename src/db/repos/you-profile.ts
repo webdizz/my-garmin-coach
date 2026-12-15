@@ -133,6 +133,11 @@ export function youProfileRepo(db: Db) {
       });
     },
 
+    /** Deactivates the active goal, if any. */
+    async clearGoal(): Promise<void> {
+      await db.update(goal).set({ active: false }).where(eq(goal.active, true));
+    },
+
     async activeGoal(): Promise<GoalRow | undefined> {
       const [row] = await db
         .select()

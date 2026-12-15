@@ -82,6 +82,13 @@ describe('youProfileRepo goal', () => {
     });
   });
 
+  it('clearGoal leaves no active goal', async () => {
+    const repo = youProfileRepo(await createTestDb());
+    await repo.setGoal({ event: 'Spring 10k', date: '2030-04-01' });
+    await repo.clearGoal();
+    expect(await repo.activeGoal()).toBeUndefined();
+  });
+
   it('returns undefined when no goal is set', async () => {
     expect(await youProfileRepo(await createTestDb()).activeGoal()).toBeUndefined();
   });

@@ -26,19 +26,17 @@ describe('getYouState', () => {
       feeling: null,
       niggles: [],
       goal: null,
-      slots: [],
       garminKey: 'missing',
       sync: { state: 'never', lastSuccessAt: null },
     });
   });
 
-  it('combines check-in, niggles, goal, slots and sync status', async () => {
+  it('combines check-in, niggles, goal and sync status', async () => {
     const db = await createTestDb();
     const repo = youProfileRepo(db);
     await repo.setFeeling('2030-03-10', 'good');
     await repo.addNiggle({ label: 'Left calf', startedOn: '2030-03-08', severity: 2 });
     await repo.setGoal({ event: 'Half marathon', date: '2030-10-12', target: 'sub 1:45' });
-    await repo.addSlot({ weekday: 1, start: '18:00', end: '19:30', kind: 'run' });
     const run = await syncRunRepo(db).start('schedule');
     await syncRunRepo(db).finish(run.id);
 
@@ -48,7 +46,6 @@ describe('getYouState', () => {
       expect.objectContaining({ label: 'Left calf', severity: 2, startedOn: '2030-03-08' }),
     ]);
     expect(state.goal).toEqual({ event: 'Half marathon', date: '2030-10-12', target: 'sub 1:45' });
-    expect(state.slots).toEqual([expect.objectContaining({ weekday: 1, start: '18:00' })]);
     expect(state.sync.state).toBe('ok');
     expect(state.sync.lastSuccessAt).not.toBeNull();
     expect(state.garminKey).toBe('configured');

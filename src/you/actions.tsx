@@ -386,3 +386,84 @@ export function KeyExpiryForm({ current }: { current: string | null }) {
     </form>
   );
 }
+
+const FIELD =
+  'mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]';
+
+/** Sets, replaces or clears the training goal (event and date). */
+export function GoalForm({ current }: { current: { event: string; date: string } | null }) {
+  const { send, pending, error } = useYouAction();
+  const [event, setEvent] = useState(current?.event ?? '');
+  const [day, setDay] = useState(current?.date ?? '');
+  const key = current ? `${current.event}|${current.date}` : '';
+  const [synced, setSynced] = useState(key);
+  // Adopt the saved goal during render when the screen refreshed with a new one.
+  if (key !== synced) {
+    setSynced(key);
+    setEvent(current?.event ?? '');
+    setDay(current?.date ?? '');
+  }
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send({ action: 'setGoal', event, date: day });
+      }}
+    >
+      {current ? (
+        <p className="text-[14px]">
+          {current.event} · {current.date}
+        </p>
+      ) : (
+        <p className="text-[13px] text-[var(--color-muted)]">No goal set.</p>
+      )}
+      <label className="text-[12px] text-[var(--color-muted)]">
+        Event
+        <input
+          required
+          maxLength={120}
+          value={event}
+          onChange={(e) => {
+            setEvent(e.target.value);
+          }}
+          className={FIELD}
+        />
+      </label>
+      <label className="text-[12px] text-[var(--color-muted)]">
+        Date
+        <input
+          required
+          type="date"
+          value={day}
+          onChange={(e) => {
+            setDay(e.target.value);
+          }}
+          className={FIELD}
+        />
+      </label>
+      <div className="flex gap-2">
+        <button type="submit" disabled={pending} className="btn btn-primary">
+          Save goal
+        </button>
+        {current && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              send({ action: 'clearGoal' });
+            }}
+            className="btn"
+          >
+            Clear goal
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-[13px] text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
