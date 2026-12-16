@@ -10,7 +10,6 @@ import { TodayBody } from '../today-body';
 
 // Synthetic data only. Hand-built states that pin each branch of the Today body.
 const RING_LENGTH = 2 * Math.PI * 34;
-const RHR_VALUES = [52, 53, null, 54, 52];
 
 function base(over: Partial<TodayState> = {}): TodayState {
   return {
@@ -43,7 +42,6 @@ function base(over: Partial<TodayState> = {}): TodayState {
       battery: { wake: null, gain: null },
       sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
     },
-    rhr: { values: RHR_VALUES, band: [51, 53], min: 46, max: 60 },
     ...over,
   } as TodayState;
 }

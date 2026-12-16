@@ -43,10 +43,8 @@ describe('getTodayState', () => {
       deltaMin: 0,
     });
     expect(state.tiles.rhr).toEqual({ value: 52, delta: 0 });
-    expect(state.rhr.values).toHaveLength(30);
-    expect(state.rhr.values.every((v) => v === 52)).toBe(true);
-    expect(state.rhr.band).toEqual([52, 52]);
     expect(state.load.ratio).not.toBeNull();
+    expect(state).not.toHaveProperty('rhr');
     expect(state.sync.state).toBe('never');
   });
 
@@ -65,8 +63,6 @@ describe('getTodayState', () => {
     expect(state.tiles.sleep.seconds).toBeNull();
     expect(state.tiles.rhr.value).toBeNull();
     expect(state.tiles.vo2max.value).toBeNull();
-    expect(state.rhr.values.every((v) => v === null)).toBe(true);
-    expect(state.rhr.band).toBeNull();
     expect(state.load.ratio).toBeNull();
     expect(state.signals).toEqual([]);
   });
@@ -80,8 +76,6 @@ describe('getTodayState', () => {
     expect(state.tiles.hrv.delta).toBeNull();
     expect(state.tiles.sleep.seconds).toBeNull();
     expect(state.tiles.rhr.value).toBeNull();
-    expect(state.rhr.values[29]).toBeNull();
-    expect(state.rhr.values[28]).toBe(52);
   });
 
   it('VO₂max: latest reading and change against the reading on or before 30 days ago', async () => {
@@ -158,7 +152,7 @@ describe('getTodayState', () => {
 });
 
 describe('getTodayState: chart, band and labels', () => {
-  it('the RHR band comes from the 7 days before today, and the axis spans data and band, skipping gaps', async () => {
+  it('the RHR baseline comes from the 7 days before today', async () => {
     const db = await createTestDb();
     // Baseline window (yesterday back): four readings, so a baseline exists. Today is an outlier.
     const baseline: [number, number][] = [
@@ -174,22 +168,8 @@ describe('getTodayState: chart, band and labels', () => {
     const state = await getTodayState(db, { running: false, now: NOW });
 
     expect(state.baselines.rhr?.value).toBeCloseTo(51.5);
-    expect(state.rhr.band).toEqual([48, 56]);
-    // Missing days are gaps, not zeros: the axis is the data range, not 0 to 60.
-    expect(state.rhr.min).toBe(48);
-    expect(state.rhr.max).toBe(60);
-    expect(state.rhr.values.filter((v) => v === null).length).toBe(25);
     expect(state.tiles.rhr.value).toBe(60);
     expect(state.tiles.rhr.delta).toBeCloseTo(60 - 51.5);
-  });
-
-  it('no band without a baseline, and the axis is the one reading today', async () => {
-    const db = await createTestDb();
-    await dailyMetricRepo(db).upsert(day(0), { restingHr: 60 });
-    const state = await getTodayState(db, { running: false, now: NOW });
-    expect(state.rhr.band).toBeNull();
-    expect(state.rhr.min).toBe(60);
-    expect(state.rhr.max).toBe(60);
   });
 
   it('shows the date as a long weekday, day and month in British English', async () => {
@@ -240,16 +220,13 @@ describe('getTodayState: VO₂max choices and band edges', () => {
     expect(tiles.vo2max).toEqual({ value: 44, sport: 'cycling', date: day(-4), delta30d: null });
   });
 
-  it('two baseline readings are not a baseline: no band, and the axis is the chart data', async () => {
+  it('two baseline readings are not a baseline', async () => {
     const db = await createTestDb();
     await dailyMetricRepo(db).upsert(day(-2), { restingHr: 50 });
     await dailyMetricRepo(db).upsert(day(-3), { restingHr: 54 });
     await dailyMetricRepo(db).upsert(day(0), { restingHr: 60 });
     const state = await getTodayState(db, { running: false, now: NOW });
     expect(state.baselines.rhr).toBeNull();
-    expect(state.rhr.band).toBeNull();
-    expect(state.rhr.min).toBe(50);
-    expect(state.rhr.max).toBe(60);
   });
 });
 

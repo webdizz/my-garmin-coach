@@ -5,7 +5,7 @@ import { pickVo2Sport } from '@/db/vo2max-sports';
 import { computeMetrics } from '../metrics';
 import { loadMetricInputs } from '../metrics/load-inputs';
 import type { Baseline, MetricsResult, ReadinessResult, Signal } from '../metrics/types';
-import { addDays, lastDays } from '../metrics/dates';
+import { addDays } from '../metrics/dates';
 import { baseline, median } from '../metrics/baselines';
 import { minutesFromNoon, type DeltaTone } from './format';
 import { getSyncStatus, type SyncStatus } from '../sync';
@@ -15,8 +15,6 @@ import type { SleepNightRow } from '../db/schema';
 /** VO₂max is stored only when Garmin's value changes, so the latest reading can be old. */
 const VO2_LOOKBACK_DAYS = 400;
 const VO2_TREND_DAYS = 30;
-const RHR_CHART_DAYS = 30;
-const BASELINE_DAYS = 7;
 
 export type Greeting = 'Good morning' | 'Good afternoon' | 'Good evening';
 
@@ -57,26 +55,12 @@ export interface TodayState {
       tone: DeltaTone;
     };
   };
-  /** Resting HR for the last 30 days, oldest first. `null` is a missing day, drawn as a gap. */
-  rhr: {
-    values: (number | null)[];
-    /** Shaded 7-day baseline range, from the readings in that window. */
-    band: [number, number] | null;
-    /** Axis range from the data and the band, so the chart never uses fixed bounds. */
-    min: number;
-    max: number;
-  };
 }
 
 export function greetingFor(hour: number): Greeting {
   if (hour < 12) return 'Good morning';
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
-}
-
-/** Finite numbers only: `Number.isFinite` is false for null, undefined and non-numbers. */
-function present(values: (number | null | undefined)[]): number[] {
-  return values.filter((v): v is number => Number.isFinite(v));
 }
 
 function vo2Tile(
@@ -147,16 +131,6 @@ export async function getTodayState(
   const sleepTone: DeltaTone =
     bedtimeDeltaMin === null ? 'neutral' : sleepToday?.alignmentStatus === 'BEHIND' ? 'warn' : 'ok';
 
-  const chartDays = lastDays(asOf, RHR_CHART_DAYS);
-  const chartValues = chartDays.map((d) => byDay.get(d)?.restingHr ?? null);
-  const baselineWindow = lastDays(addDays(asOf, -1), BASELINE_DAYS);
-  const baselineValues = present(baselineWindow.map((d) => byDay.get(d)?.restingHr));
-  // A baseline exists only with 4+ readings in this same 7-day window, so the values are never empty here.
-  const band: [number, number] | null = metrics.baselines.rhr
-    ? [Math.min(...baselineValues), Math.max(...baselineValues)]
-    : null;
-  const axis = [...present(chartValues), ...(band ?? [])];
-
   return {
     asOf,
     dateLabel: now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -187,12 +161,6 @@ export async function getTodayState(
         bedtimeDeltaMin,
         tone: sleepTone,
       },
-    },
-    rhr: {
-      values: chartValues,
-      band,
-      min: axis.length ? Math.min(...axis) : 0,
-      max: axis.length ? Math.max(...axis) : 1,
     },
   };
 }

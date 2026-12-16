@@ -6,39 +6,6 @@ import { TONE_TEXT } from '@/components/mock-ui';
 import { TodayBody } from '../today-body';
 
 // Synthetic data only. Hand-built states, so the render is tested without the database.
-const rhrValues = [
-  52,
-  53,
-  51,
-  null,
-  54,
-  53,
-  52,
-  52,
-  51,
-  52,
-  53,
-  54,
-  52,
-  52,
-  51,
-  52,
-  53,
-  52,
-  52,
-  51,
-  52,
-  52,
-  53,
-  52,
-  52,
-  51,
-  52,
-  53,
-  54,
-  52,
-];
-
 const full: TodayState = {
   asOf: '2030-03-10',
   dateLabel: 'Sunday 10 March',
@@ -80,7 +47,6 @@ const full: TodayState = {
     battery: { wake: null, gain: null },
     sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
   },
-  rhr: { values: rhrValues, band: [51, 53], min: 46, max: 60 },
 };
 
 const empty: TodayState = {
@@ -105,7 +71,6 @@ const empty: TodayState = {
     battery: { wake: null, gain: null },
     sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
   },
-  rhr: { values: rhrValues.map(() => null), band: null, min: 0, max: 1 },
 };
 
 describe('TodayBody with stored data', () => {
