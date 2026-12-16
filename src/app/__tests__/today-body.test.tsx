@@ -266,6 +266,33 @@ describe('TodayBody sleep timing fallback when end is not after start', () => {
   });
 });
 
+describe('TodayBody sleep timing fallback on implausible span', () => {
+  it.each([
+    [
+      'under a minute',
+      Date.UTC(2030, 2, 9, 23, 40),
+      Date.UTC(2030, 2, 9, 23, 40, 30),
+      '23:40–23:40',
+    ],
+    ['over 24h', Date.UTC(2030, 2, 8, 23, 40), Date.UTC(2030, 2, 10, 6, 55), '23:40–06:55'],
+  ])('shows the range, not a duration, for a span %s', (_n, bed, wake, range) => {
+    render(
+      <TodayBody
+        state={{
+          ...full,
+          tiles: {
+            ...full.tiles,
+            sleepTiming: { startMs: bed, endMs: wake, bedtimeDeltaMin: null, tone: 'neutral' },
+          },
+        }}
+      />
+    );
+    const card = screen.getByText('Sleep timing', { selector: 'p' }).parentElement as HTMLElement;
+    expect(card.querySelectorAll('p')[1].textContent).toBe(range);
+    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
+  });
+});
+
 describe('TodayBody degraded states', () => {
   it('labels every missing input and invents no number', () => {
     render(<TodayBody state={empty} />);

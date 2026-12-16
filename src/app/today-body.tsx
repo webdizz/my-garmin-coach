@@ -142,10 +142,12 @@ function sleepTimingValue(startMs: number | null, endMs: number | null): string 
   return start ?? end ?? '—';
 }
 
-/** Sleep window length as `7h15` from start and end; null unless both exist and end is after start. */
+/** Sleep window length as `7h15` from start and end; null unless both exist and span is 1 minute to 24 hours. */
 function sleepDurationValue(startMs: number | null, endMs: number | null): string | null {
-  if (startMs === null || endMs === null || endMs <= startMs) return null;
-  return formatHoursMinutes((endMs - startMs) / 1000);
+  if (startMs === null || endMs === null) return null;
+  const seconds = (endMs - startMs) / 1000;
+  if (seconds < 60 || seconds > 24 * 3600) return null;
+  return formatHoursMinutes(seconds);
 }
 
 function evidenceText(e: Signal['evidence'][number]): string {
