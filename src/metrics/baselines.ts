@@ -4,6 +4,7 @@ import type { Baseline, DailyPoint } from './types';
 export interface BaselineOptions {
   days?: number;
   minSamples?: number;
+  reducer?: (values: number[]) => number;
 }
 
 /** Non-null values on the given days, oldest first. If a day repeats in `series`, the last entry wins. */
@@ -22,6 +23,13 @@ export function mean(values: number[]): number {
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+/** Median of `values`; sorts a copy, never mutates the input. */
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /**
  * Mean of the `days` days before `asOf` (`asOf` itself excluded), or `null` when fewer than
  * `minSamples` of them have a value.
@@ -29,13 +37,13 @@ export function mean(values: number[]): number {
 export function baseline(
   series: DailyPoint[],
   asOf: string,
-  { days = 7, minSamples = 4 }: BaselineOptions = {}
+  { days = 7, minSamples = 4, reducer = mean }: BaselineOptions = {}
 ): Baseline | null {
   const window = lastDays(addDays(asOf, -1), days);
   const pts = pointsOn(series, window);
   if (pts.length < minSamples || pts.length === 0) return null;
   return {
-    value: mean(pts.map((p) => p.value)),
+    value: reducer(pts.map((p) => p.value)),
     n: pts.length,
     from: window[0],
     to: window[window.length - 1],

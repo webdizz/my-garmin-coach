@@ -1,4 +1,4 @@
-import { baseline, deviation, restingHrBand, trend } from '../baselines';
+import { baseline, deviation, median, restingHrBand, trend } from '../baselines';
 import { series } from '../testing';
 
 describe('baseline', () => {
@@ -36,6 +36,34 @@ describe('baseline', () => {
   it('honours custom days and minSamples', () => {
     const s = series('2026-05-18', [10, 20, 30]);
     expect(baseline(s, '2026-05-21', { days: 3, minSamples: 3 })?.value).toBe(20);
+  });
+});
+
+describe('median', () => {
+  it('returns the middle value for an odd count', () => {
+    expect(median([3, 1, 2])).toBe(2);
+  });
+
+  it('returns the mean of the two middle values for an even count', () => {
+    expect(median([1, 2, 3, 4])).toBe(2.5);
+  });
+
+  it('does not mutate its input', () => {
+    const values = [3, 1, 2];
+    median(values);
+    expect(values).toEqual([3, 1, 2]);
+  });
+});
+
+describe('baseline reducer', () => {
+  const s = series('2026-05-14', [10, 20, 30, 100, null, null, null]);
+
+  it('uses the mean by default', () => {
+    expect(baseline(s, '2026-05-21')?.value).toBe(40);
+  });
+
+  it('uses the given reducer for value', () => {
+    expect(baseline(s, '2026-05-21', { reducer: median })?.value).toBe(25);
   });
 });
 
