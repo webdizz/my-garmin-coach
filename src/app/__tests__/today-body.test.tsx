@@ -163,6 +163,11 @@ describe('TodayBody sleep timing tile', () => {
     return card;
   }
 
+  /** The big value line of a tile: the second paragraph, after the label. */
+  function valueOf(card: HTMLElement): string | null {
+    return card.querySelectorAll('p')[1].textContent;
+  }
+
   it('shows the sleep timing as the fifth Overnight tile, after VO2max', () => {
     render(<TodayBody state={timed} />);
     const sleepTiming = tile('Sleep timing');
@@ -200,6 +205,37 @@ describe('TodayBody sleep timing tile', () => {
     );
     expect(tile('Sleep timing')).toHaveTextContent('23:40–06:55');
     expect(screen.getByText('Bedtime usual needs 4 nights')).toBeInTheDocument();
+  });
+
+  it('shows a lone bedtime as the value when today has no wake time', () => {
+    render(
+      <TodayBody
+        state={{
+          ...timed,
+          tiles: {
+            ...timed.tiles,
+            sleepTiming: { startMs: BED_MS, endMs: null, bedtimeDeltaMin: -12, tone: 'ok' },
+          },
+        }}
+      />
+    );
+    expect(valueOf(tile('Sleep timing'))).toBe('23:40');
+    expect(screen.getByText('▼ 12 min vs usual bedtime')).toBeInTheDocument();
+  });
+
+  it('shows a lone wake time as the value when today has no bedtime', () => {
+    render(
+      <TodayBody
+        state={{
+          ...timed,
+          tiles: {
+            ...timed.tiles,
+            sleepTiming: { startMs: null, endMs: WAKE_MS, bedtimeDeltaMin: null, tone: 'neutral' },
+          },
+        }}
+      />
+    );
+    expect(valueOf(tile('Sleep timing'))).toBe('06:55');
   });
 });
 

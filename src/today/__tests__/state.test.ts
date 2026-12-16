@@ -4,6 +4,7 @@ import { activityRepo } from '@/db/repos/activity';
 import { dailyMetricRepo, sleepNightRepo, vo2maxRepo } from '@/db/repos/daily-metrics';
 import { syncRunRepo } from '@/db/repos/sync-run';
 import { addDays } from '@/metrics/dates';
+import { SLEEP_PAYLOAD_GC59 } from '@/project/sleep-payload-gc59';
 import { getTodayState, greetingFor } from '../state';
 
 // Synthetic data only. Dates are in 2030 and "now" is fixed, so the assertions do not depend on the clock.
@@ -223,9 +224,11 @@ describe('getTodayState: sleepTiming tile', () => {
   it('the wake time is today’s wake, not yesterday’s', async () => {
     const db = await createTestDb();
     await sleepNightRepo(db).upsert(day(-1), { sleepEndLocalMs: at(-1, 6, 50) });
-    await sleepNightRepo(db).upsert(day(0), { sleepEndLocalMs: at(0, 6, 55) });
+    await sleepNightRepo(db).upsert(day(0), {
+      sleepEndLocalMs: SLEEP_PAYLOAD_GC59.sleepEndTimestampLocal,
+    });
     const { tiles } = await getTodayState(db, { running: false, now: NOW });
-    expect(tiles.sleepTiming.endMs).toBe(at(0, 6, 55));
+    expect(tiles.sleepTiming.endMs).toBe(SLEEP_PAYLOAD_GC59.sleepEndTimestampLocal);
   });
 
   it('exactly 4 previous nights with start times: bedtime delta is today minus usual, tone ok', async () => {

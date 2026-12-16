@@ -4,6 +4,7 @@ import { rawJsonRepo } from '../../db/repos/raw-json';
 import { dailyMetricRepo, fitnessAgeRepo, sleepNightRepo } from '../../db/repos/daily-metrics';
 import { activityRepo } from '../../db/repos/activity';
 import { projectDays, projectFitnessAge } from '..';
+import { SLEEP_PAYLOAD_GC59 } from '../sleep-payload-gc59';
 
 // Synthetic payloads only.
 const DAY = '2030-03-10';
@@ -77,6 +78,15 @@ describe('projectDays', () => {
     expect(row?.sleepSeconds).toBe(25200);
     expect(row?.sleepStartLocalMs).toBeNull();
     expect(row?.sleepEndLocalMs).toBeNull();
+  });
+
+  it('projects a valid GC-59 timestamp payload into local start and end ms', async () => {
+    const db = await createTestDb();
+    await seed(db, 'sleep', SLEEP_PAYLOAD_GC59);
+    await projectDays(db, [DAY]);
+    const row = await sleepNightRepo(db).get(DAY);
+    expect(row?.sleepStartLocalMs).toBe(SLEEP_PAYLOAD_GC59.sleepStartTimestampLocal);
+    expect(row?.sleepEndLocalMs).toBe(SLEEP_PAYLOAD_GC59.sleepEndTimestampLocal);
   });
 
   it('leaves alignmentStatus null when the payload has no sleepAlignment (GC-51)', async () => {

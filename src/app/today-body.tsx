@@ -131,6 +131,14 @@ function Tile({
   );
 }
 
+/** Wake and bedtime as HH:MM–HH:MM; a lone time shows on its own, and a dash only when both are missing. */
+function sleepTimingValue(startMs: number | null, endMs: number | null): string {
+  const start = startMs === null ? null : formatClock(startMs);
+  const end = endMs === null ? null : formatClock(endMs);
+  if (start !== null && end !== null) return `${start}–${end}`;
+  return start ?? end ?? '—';
+}
+
 function evidenceText(e: Signal['evidence'][number]): string {
   return `${e.metric.replace(/_/g, ' ')} ${Math.round(e.value * 10) / 10} ${e.unit}`;
 }
@@ -269,11 +277,7 @@ export function TodayBody({
           />
           <Tile
             label="Sleep timing"
-            value={
-              sleepTiming.startMs === null || sleepTiming.endMs === null
-                ? '—'
-                : `${formatClock(sleepTiming.startMs)}–${formatClock(sleepTiming.endMs)}`
-            }
+            value={sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
             unit=""
             detail={
               sleepTiming.startMs === null && sleepTiming.endMs === null
