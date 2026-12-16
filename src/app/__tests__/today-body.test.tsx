@@ -74,7 +74,7 @@ const full: TodayState = {
   ],
   tiles: {
     hrv: { value: 48, delta: -3 },
-    sleep: { seconds: 25920, score: 81, deepSeconds: 5040 },
+    sleep: { seconds: 25920, score: 81, deepSeconds: 5040, deltaMin: null },
     rhr: { value: 54, delta: 2 },
     vo2max: { value: 52.1, sport: 'generic', date: '2030-03-05', delta30d: 1 },
     battery: { wake: null, gain: null },
@@ -99,7 +99,7 @@ const empty: TodayState = {
   signals: [],
   tiles: {
     hrv: { value: null, delta: null },
-    sleep: { seconds: null, score: null, deepSeconds: null },
+    sleep: { seconds: null, score: null, deepSeconds: null, deltaMin: null },
     rhr: { value: null, delta: null },
     vo2max: { value: null, sport: null, date: null, delta30d: null },
     battery: { wake: null, gain: null },
@@ -124,7 +124,7 @@ describe('TodayBody with stored data', () => {
     expect(screen.getByText('▼ 3 ms vs baseline')).toBeInTheDocument();
     expect(screen.getByText('▲ 2 bpm vs baseline')).toBeInTheDocument();
     expect(screen.getByText('▲ 1 in 30 d')).toBeInTheDocument();
-    expect(screen.getByText('score 81 · deep 1h24')).toBeInTheDocument();
+    expect(screen.getByText('score 81', { exact: false })).toBeInTheDocument();
   });
 
   it('shows the signal with its tag, evidence and the not-medical-advice note', () => {
@@ -172,15 +172,12 @@ describe('TodayBody body battery tile', () => {
   });
 
   it.each([
-    { wake: 80, gain: -5 },
-    { wake: 98, gain: 64 },
-  ])('keeps a neutral tone, no threshold colour, for %o', (battery) => {
+    { wake: 98, gain: 64, tone: 'ok' as const },
+    { wake: 80, gain: -5, tone: 'warn' as const },
+    { wake: 80, gain: 0, tone: 'neutral' as const },
+  ])('colours the overnight change by direction for %o', ({ tone, ...battery }) => {
     render(<TodayBody state={withBattery(battery)} />);
-    const detail = tile().querySelectorAll('p')[2];
-    expect(detail).toHaveClass(TONE_TEXT.neutral);
-    expect(detail).not.toHaveClass(TONE_TEXT.ok);
-    expect(detail).not.toHaveClass(TONE_TEXT.warn);
-    expect(detail).not.toHaveClass(TONE_TEXT.bad);
+    expect(tile().querySelectorAll('p')[2]).toHaveClass(TONE_TEXT[tone]);
   });
 
   it('shows a pending clock, not copy, when the gain is unknown', () => {
@@ -196,157 +193,40 @@ describe('TodayBody body battery tile', () => {
   });
 });
 
-describe('TodayBody sleep timing tile', () => {
-  const BED_MS = Date.UTC(2030, 2, 9, 23, 40);
-  const WAKE_MS = Date.UTC(2030, 2, 10, 6, 55);
-  const timed: TodayState = {
+describe('TodayBody merged sleep tile', () => {
+  const withDelta = (deltaMin: number | null): TodayState => ({
     ...full,
-    tiles: {
-      ...full.tiles,
-      sleepTiming: { startMs: BED_MS, endMs: WAKE_MS, bedtimeDeltaMin: -12, tone: 'ok' },
-    },
-  };
+    tiles: { ...full.tiles, sleep: { ...full.tiles.sleep, deltaMin } },
+  });
 
-  function tile(label: string): HTMLElement {
-    const el = screen.getByText(label, { selector: 'p' });
-    const card = el.parentElement;
-    if (!card) throw new Error(`no tile for ${label}`);
+  function tile(): HTMLElement {
+    const card = screen.getByText('Sleep', { selector: 'p' }).parentElement;
+    if (!card) throw new Error('no sleep tile');
     return card;
   }
 
-  /** The big value line of a tile: the second paragraph, after the label. */
-  function valueOf(card: HTMLElement): string | null {
-    return card.querySelectorAll('p')[1].textContent;
-  }
-
-  it('shows the sleep timing as the fourth Overnight tile, after Sleep', () => {
-    render(<TodayBody state={timed} />);
-    const sleepTiming = tile('Sleep timing');
-    expect(valueOf(sleepTiming)).toBe('7h15');
-    expect(sleepTiming).toHaveTextContent('23:40–06:55');
-    expect(sleepTiming).toHaveTextContent(
-      'Time in bed from first to last timestamp; arrow compares bedtime with your usual.'
-    );
-    expect(sleepTiming).toHaveTextContent('▼ 12 min vs usual bedtime');
-    const labels = Array.from(sleepTiming.parentElement?.children ?? []).map(
-      (c) => c.querySelector('p')?.textContent
-    );
-    expect(labels).toEqual([
-      'HRV',
-      'Resting HR',
-      'Sleep',
-      'Sleep timing',
-      'Body battery',
-      'VO₂max',
-    ]);
+  it('shows duration, score and a duration arrow in one tile, warn when short', () => {
+    render(<TodayBody state={withDelta(-55)} />);
+    expect(tile()).toHaveTextContent('7h12');
+    expect(tile()).toHaveTextContent('score 81');
+    const detail = tile().querySelectorAll('p')[2];
+    expect(detail).toHaveTextContent('▼ 55 min vs 7-day avg');
+    expect(detail).toHaveClass(TONE_TEXT.warn);
   });
 
-  it('shows a dash and "No sleep timing" copy when there are no times', () => {
-    render(<TodayBody state={empty} />);
-    expect(tile('Sleep timing')).toHaveTextContent('—');
-    expect(screen.getByText('No sleep timing for today yet')).toBeInTheDocument();
-    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
+  it('is ok when longer than average', () => {
+    render(<TodayBody state={withDelta(30)} />);
+    expect(tile().querySelectorAll('p')[2]).toHaveClass(TONE_TEXT.ok);
   });
 
-  it('shows the times and "needs 4 nights" copy when the usual bedtime is not yet known', () => {
-    render(
-      <TodayBody
-        state={{
-          ...timed,
-          tiles: {
-            ...timed.tiles,
-            sleepTiming: {
-              startMs: BED_MS,
-              endMs: WAKE_MS,
-              bedtimeDeltaMin: null,
-              tone: 'neutral',
-            },
-          },
-        }}
-      />
-    );
-    expect(tile('Sleep timing')).toHaveTextContent('23:40–06:55');
-    expect(screen.getByText('Bedtime usual needs 4 nights')).toBeInTheDocument();
+  it('has no separate Sleep timing tile', () => {
+    render(<TodayBody state={withDelta(-55)} />);
+    expect(screen.queryByText('Sleep timing')).not.toBeInTheDocument();
   });
 
-  it('shows a lone bedtime as the value when today has no wake time', () => {
-    render(
-      <TodayBody
-        state={{
-          ...timed,
-          tiles: {
-            ...timed.tiles,
-            sleepTiming: { startMs: BED_MS, endMs: null, bedtimeDeltaMin: -12, tone: 'ok' },
-          },
-        }}
-      />
-    );
-    expect(valueOf(tile('Sleep timing'))).toBe('23:40');
-    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
-    expect(screen.getByText('▼ 12 min vs usual bedtime')).toBeInTheDocument();
-  });
-
-  it('shows a lone wake time as the value when today has no bedtime', () => {
-    render(
-      <TodayBody
-        state={{
-          ...timed,
-          tiles: {
-            ...timed.tiles,
-            sleepTiming: { startMs: null, endMs: WAKE_MS, bedtimeDeltaMin: null, tone: 'neutral' },
-          },
-        }}
-      />
-    );
-    expect(valueOf(tile('Sleep timing'))).toBe('06:55');
-  });
-});
-
-describe('TodayBody sleep timing fallback when end is not after start', () => {
-  it('shows the range, not a duration, when end is before start', () => {
-    const bed = Date.UTC(2030, 2, 10, 6, 55);
-    const wake = Date.UTC(2030, 2, 9, 23, 40);
-    render(
-      <TodayBody
-        state={{
-          ...full,
-          tiles: {
-            ...full.tiles,
-            sleepTiming: { startMs: bed, endMs: wake, bedtimeDeltaMin: null, tone: 'neutral' },
-          },
-        }}
-      />
-    );
-    const card = screen.getByText('Sleep timing', { selector: 'p' }).parentElement as HTMLElement;
-    expect(card.querySelectorAll('p')[1].textContent).toBe('06:55–23:40');
-    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
-  });
-});
-
-describe('TodayBody sleep timing fallback on implausible span', () => {
-  it.each([
-    [
-      'under a minute',
-      Date.UTC(2030, 2, 9, 23, 40),
-      Date.UTC(2030, 2, 9, 23, 40, 30),
-      '23:40–23:40',
-    ],
-    ['over 24h', Date.UTC(2030, 2, 8, 23, 40), Date.UTC(2030, 2, 10, 6, 55), '23:40–06:55'],
-  ])('shows the range, not a duration, for a span %s', (_n, bed, wake, range) => {
-    render(
-      <TodayBody
-        state={{
-          ...full,
-          tiles: {
-            ...full.tiles,
-            sleepTiming: { startMs: bed, endMs: wake, bedtimeDeltaMin: null, tone: 'neutral' },
-          },
-        }}
-      />
-    );
-    const card = screen.getByText('Sleep timing', { selector: 'p' }).parentElement as HTMLElement;
-    expect(card.querySelectorAll('p')[1].textContent).toBe(range);
-    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
+  it('shows no comparison without a baseline', () => {
+    render(<TodayBody state={withDelta(null)} />);
+    expect(tile()).not.toHaveTextContent('vs 7-day avg');
   });
 });
 

@@ -33,7 +33,13 @@ export interface TodayState {
   signals: Signal[];
   tiles: {
     hrv: { value: number | null; delta: number | null };
-    sleep: { seconds: number | null; score: number | null; deepSeconds: number | null };
+    sleep: {
+      seconds: number | null;
+      score: number | null;
+      deepSeconds: number | null;
+      /** Minutes against the 7-day average sleep; null without a baseline. */
+      deltaMin: number | null;
+    };
     rhr: { value: number | null; delta: number | null };
     vo2max: {
       value: number | null;
@@ -102,6 +108,10 @@ function batteryTile(sleep: SleepNightRow | undefined): TodayState['tiles']['bat
 }
 
 /** Loads the Today screen. `running` is the live in-process sync flag. Reads typed tables only. */
+function sleepDeltaMin(seconds: number | null, base: Baseline | null): number | null {
+  return seconds !== null && base !== null ? (seconds - base.value) / 60 : null;
+}
+
 export async function getTodayState(
   db: Db,
   opts: { running: boolean; now?: Date }
@@ -166,6 +176,7 @@ export async function getTodayState(
         seconds: sleepToday?.sleepSeconds ?? null,
         score: sleepToday?.score ?? null,
         deepSeconds: sleepToday?.deepSeconds ?? null,
+        deltaMin: sleepDeltaMin(sleepToday?.sleepSeconds ?? null, metrics.baselines.sleep),
       },
       rhr: { value: rhrValue, delta: vs(rhrValue, metrics.baselines.rhr) },
       vo2max: vo2Tile(vo2Rows, asOf),

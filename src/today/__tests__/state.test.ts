@@ -36,7 +36,12 @@ describe('getTodayState', () => {
     expect(state.asOf).toBe(ASOF);
     expect(state.readiness.score).not.toBeNull();
     expect(state.tiles.hrv).toEqual({ value: 50, delta: 0 });
-    expect(state.tiles.sleep).toEqual({ seconds: 26000, score: 80, deepSeconds: 5040 });
+    expect(state.tiles.sleep).toEqual({
+      seconds: 26000,
+      score: 80,
+      deepSeconds: 5040,
+      deltaMin: 0,
+    });
     expect(state.tiles.rhr).toEqual({ value: 52, delta: 0 });
     expect(state.rhr.values).toHaveLength(30);
     expect(state.rhr.values.every((v) => v === 52)).toBe(true);
@@ -120,6 +125,28 @@ describe('getTodayState', () => {
   it('battery tile: empty database gives null, not zero', async () => {
     const { tiles } = await getTodayState(await createTestDb(), { running: false, now: NOW });
     expect(tiles.battery).toEqual({ wake: null, gain: null });
+  });
+
+  it('sleep tile: minutes against the 7-day average, negative when short', async () => {
+    const db = await createTestDb();
+    await seedHistory(db, 8, false);
+    await sleepNightRepo(db).upsert(ASOF, { sleepSeconds: 26000 - 2580, score: 70 });
+    const state = await getTodayState(db, { running: false, now: NOW });
+    expect(state.tiles.sleep.deltaMin).toBeCloseTo(-43);
+  });
+
+  it('sleep tile: no delta without a baseline or without sleep today', async () => {
+    const thin = await createTestDb();
+    await sleepNightRepo(thin).upsert(ASOF, { sleepSeconds: 26000 });
+    expect(
+      (await getTodayState(thin, { running: false, now: NOW })).tiles.sleep.deltaMin
+    ).toBeNull();
+
+    const noToday = await createTestDb();
+    await seedHistory(noToday, 8, false);
+    expect(
+      (await getTodayState(noToday, { running: false, now: NOW })).tiles.sleep.deltaMin
+    ).toBeNull();
   });
 
   it('plain data: the state survives a JSON round trip unchanged', async () => {

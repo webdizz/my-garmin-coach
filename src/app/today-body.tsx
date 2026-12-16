@@ -8,7 +8,6 @@ import { formatLocal } from '@/you/format';
 import {
   deltaTone,
   formatBpm,
-  formatClock,
   formatDelta,
   formatHoursMinutes,
   formatMs,
@@ -157,22 +156,6 @@ function Tile({
   );
 }
 
-/** Wake and bedtime as HH:MM–HH:MM; a lone time shows on its own, and a dash only when both are missing. */
-function sleepTimingValue(startMs: number | null, endMs: number | null): string {
-  const start = startMs === null ? null : formatClock(startMs);
-  const end = endMs === null ? null : formatClock(endMs);
-  if (start !== null && end !== null) return `${start}–${end}`;
-  return start ?? end ?? '—';
-}
-
-/** Sleep window length as `7h15` from start and end; null unless both exist and span is 1 minute to 24 hours. */
-function sleepDurationValue(startMs: number | null, endMs: number | null): string | null {
-  if (startMs === null || endMs === null) return null;
-  const seconds = (endMs - startMs) / 1000;
-  if (seconds < 60 || seconds > 24 * 3600) return null;
-  return formatHoursMinutes(seconds);
-}
-
 function evidenceText(e: Signal['evidence'][number]): string {
   return `${e.metric.replace(/_/g, ' ')} ${Math.round(e.value * 10) / 10} ${e.unit}`;
 }
@@ -194,8 +177,6 @@ export function TodayBody({
   const hrvDelta = tiles.hrv.delta;
   const rhrDelta = tiles.rhr.delta;
   const vo2 = tiles.vo2max;
-  const sleepTiming = tiles.sleepTiming;
-  const sleepDuration = sleepDurationValue(sleepTiming.startMs, sleepTiming.endMs);
 
   return (
     <Screen>
@@ -291,39 +272,13 @@ export function TodayBody({
           <Tile
             label="Sleep"
             value={formatHoursMinutes(tiles.sleep.seconds)}
-            unit=""
+            unit={tiles.sleep.score === null ? '' : `score ${tiles.sleep.score}`}
             detail={
               tiles.sleep.seconds === null
                 ? 'No sleep recorded for today yet'
-                : `score ${tiles.sleep.score ?? '—'} · deep ${formatHoursMinutes(tiles.sleep.deepSeconds)}`
+                : formatDelta(tiles.sleep.deltaMin, 'vs 7-day avg', 'min')
             }
-            tone="neutral"
-          />
-          <Tile
-            label="Sleep timing"
-            value={sleepDuration ?? sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
-            unit=""
-            extra={
-              sleepDuration !== null && (
-                <>
-                  <p className="mt-1 text-[11px] text-[var(--color-muted)]">
-                    {sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
-                  </p>
-                  <p className="mt-1 text-[11px] text-[var(--color-muted)]">
-                    Time in bed from first to last timestamp; arrow compares bedtime with your
-                    usual.
-                  </p>
-                </>
-              )
-            }
-            detail={
-              sleepTiming.startMs === null && sleepTiming.endMs === null
-                ? 'No sleep timing for today yet'
-                : sleepTiming.bedtimeDeltaMin !== null
-                  ? formatDelta(Math.round(sleepTiming.bedtimeDeltaMin), 'vs usual bedtime', 'min')
-                  : 'Bedtime usual needs 4 nights'
-            }
-            tone={sleepTiming.tone}
+            tone={deltaTone(tiles.sleep.deltaMin, true)}
           />
           <Tile
             label="Body battery"
@@ -339,8 +294,13 @@ export function TodayBody({
                 ? 'No body battery for last night yet'
                 : formatDelta(tiles.battery.gain, 'overnight')
             }
-            tone="neutral"
+            tone={deltaTone(tiles.battery.gain, true)}
           />
+        </div>
+      </Section>
+
+      <Section title="Fitness">
+        <div className="grid grid-cols-2 gap-3">
           <Tile
             label="VO₂max"
             value={vo2.value === null ? '—' : vo2.value.toFixed(1)}

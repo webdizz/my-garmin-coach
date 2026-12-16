@@ -29,10 +29,10 @@ describe('today formatters', () => {
     expect(formatPercent(3.2)).toBe('3%');
   });
 
-  it('shows direction and suffix, and reads a zero change as no change', () => {
+  it('shows direction and suffix, and is empty for a zero change', () => {
     expect(formatDelta(-3, 'vs baseline', 'ms')).toBe('▼ 3 ms vs baseline');
     expect(formatDelta(1, 'in 30 d')).toBe('▲ 1 in 30 d');
-    expect(formatDelta(0.2, 'vs baseline')).toBe('no change vs baseline');
+    expect(formatDelta(0.2, 'vs baseline')).toBe('');
     expect(formatDelta(null, 'vs baseline')).toBe('');
   });
 

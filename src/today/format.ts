@@ -46,12 +46,12 @@ export function formatPercent(value: number): string {
 
 /**
  * Change with a direction arrow and a suffix: `▼ 3 vs baseline`, `▲ 1 in 30 d`. A change that
- * rounds to zero reads `no change …`. Returns `''` when there is no comparison.
+ * rounds to zero, or has no comparison, returns `''` so the tile shows nothing.
  */
 export function formatDelta(delta: number | null, suffix: string, unit = ''): string {
   if (delta === null) return '';
   const rounded = Math.round(delta);
-  if (rounded === 0) return `no change ${suffix}`;
+  if (rounded === 0) return '';
   // Stryker disable next-line EqualityOperator: rounded is never 0 here (returned above), so >= is the same
   const arrow = rounded > 0 ? '▲' : '▼';
   const u = unit ? ` ${unit}` : '';

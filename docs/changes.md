@@ -3,6 +3,24 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## Today: merged Sleep tile and quieter tiles
+
+**Changed:**
+
+- One Sleep tile replaces Sleep and Sleep timing: duration, `score N`, and a ▲/▼ minutes change against the 7-day average sleep (`tiles.sleep.deltaMin`, green when longer, amber when shorter).
+- Overnight is a 2×2 grid: HRV / Resting HR, Sleep / Body battery. VO₂max moved to its own Fitness section above Signals.
+- Body battery's overnight gain is coloured (green gain, amber drain) instead of neutral.
+- `formatDelta` returns `''` for a change that rounds to zero, so no tile shows "no change …". The VO₂max tile then falls back to `last reading <date>`.
+
+**Removed:**
+
+- The Sleep timing tile, the `Bedtime usual needs 4 nights` line and the deep-sleep time in the Sleep detail. `tiles.sleepTiming` is still in `TodayState` but no longer rendered.
+
+**Gotchas:**
+
+- The arrow compares duration, not bedtime; the baseline needs 4 nights in the last 7 days, otherwise nothing is shown.
+- The baseline is your own average, not a fixed 7 h target.
+
 ## GC-60: Overnight body battery on Today
 
 **Added:**

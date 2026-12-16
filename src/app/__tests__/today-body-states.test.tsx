@@ -37,7 +37,7 @@ function base(over: Partial<TodayState> = {}): TodayState {
     signals: [],
     tiles: {
       hrv: { value: 48, delta: -3 },
-      sleep: { seconds: 25920, score: 81, deepSeconds: 5040 },
+      sleep: { seconds: 25920, score: 81, deepSeconds: 5040, deltaMin: null },
       rhr: { value: 54, delta: 2 },
       vo2max: { value: 52.1, sport: 'generic', date: '2030-03-05', delta30d: 1 },
       battery: { wake: null, gain: null },
@@ -254,21 +254,23 @@ describe('TodayBody overnight tiles', () => {
     expect(screen.getByText('No HRV for today yet')).toBeInTheDocument();
   });
 
-  it('shows the sleep duration with a score and a deep-sleep time, and a dash for an unknown score', () => {
+  it('shows the sleep duration with its score, and no score when unknown', () => {
     const { unmount } = render(<TodayBody state={base()} />);
     expect(tile('Sleep')).toHaveTextContent(formatHoursMinutes(25920));
-    expect(tile('Sleep').querySelector('small')).toBeNull();
-    expect(screen.getByText('score 81 · deep 1h24')).toBeInTheDocument();
+    expect(tile('Sleep').querySelector('small')).toHaveTextContent('score 81');
     unmount();
 
     render(
       <TodayBody
         state={base({
-          tiles: { ...base().tiles, sleep: { seconds: 25920, score: null, deepSeconds: 5040 } },
+          tiles: {
+            ...base().tiles,
+            sleep: { seconds: 25920, score: null, deepSeconds: 5040, deltaMin: null },
+          },
         })}
       />
     );
-    expect(screen.getByText('score — · deep 1h24')).toBeInTheDocument();
+    expect(tile('Sleep').querySelector('small')).toBeNull();
   });
 
   it('shows the resting HR tile in whole bpm, with its unit and the delta tone', () => {
