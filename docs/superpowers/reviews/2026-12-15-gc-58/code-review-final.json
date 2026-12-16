@@ -1,0 +1,103 @@
+{
+  "decision": "approve",
+  "rationale": "Edge-case and acceptance lenses ran (balanced profile; no standards audit expected); all spec criteria pass, verify is pending-stage-7. 2 advisory findings (inside total of 2), 0 deferred, 2 dismissed as intended-per-spec (target not shown in form; slots removed from You).",
+  "confidence": "high",
+  "risk_flags": [],
+  "business_review": [
+    {
+      "kind": "spec",
+      "item": "You screen: remove Training slots section; drop slots from YouState and getYouState",
+      "status": "pass",
+      "notes": "section removed in you-body.tsx; slots removed from state.ts"
+    },
+    {
+      "kind": "spec",
+      "item": "Goal form on You screen: event + date only (no target field); Save replaces active goal; Clear removes it",
+      "status": "pass",
+      "notes": "GoalForm has Event and Date inputs, sends setGoal / clearGoal"
+    },
+    {
+      "kind": "spec",
+      "item": "API: add clearGoal action to POST /api/you and youProfileRepo.clearGoal()",
+      "status": "pass",
+      "notes": "route.ts case clearGoal; repo clearGoal deactivates active goals"
+    },
+    {
+      "kind": "spec",
+      "item": "Leave training_slot table and repo methods alone (no migration)",
+      "status": "pass",
+      "notes": "no schema, migration or slot repo changes in diff"
+    },
+    {
+      "kind": "story-ac",
+      "item": "No \"Training slots\" heading on the You screen",
+      "status": "pass",
+      "notes": "you-body.test.tsx asserts heading absent"
+    },
+    {
+      "kind": "story-ac",
+      "item": "With no goal, the form shows \"No goal set.\" and Save creates one",
+      "status": "pass",
+      "notes": "covered in body test"
+    },
+    {
+      "kind": "story-ac",
+      "item": "With a goal, it is shown and prefilled; Save replaces it, Clear leaves none",
+      "status": "pass",
+      "notes": "repo test clearGoal leaves no active goal"
+    },
+    {
+      "kind": "story-ac",
+      "item": "Tests cover repo clearGoal, state, and the body",
+      "status": "pass",
+      "notes": "you-profile.test.ts, state.test.ts, you-body.test.tsx updated"
+    },
+    {
+      "kind": "story-ac",
+      "item": "npm run verify passes",
+      "status": "pending-stage-7",
+      "notes": "execution evidence owned by Stage 7"
+    }
+  ],
+  "standards_review": [
+    {
+      "kind": "commit-format",
+      "status": "na",
+      "notes": "standards audit not expected for this profile"
+    },
+    {
+      "kind": "code-quality",
+      "status": "na",
+      "notes": "standards audit not expected for this profile"
+    },
+    { "kind": "security", "status": "na", "notes": "standards audit not expected for this profile" }
+  ],
+  "findings": [
+    {
+      "id": "CR-001",
+      "kind": "code",
+      "severity": "minor",
+      "triage": "advisory",
+      "file": "src/you/actions.tsx",
+      "line": 402,
+      "title": "Render-time sync overwrites unsaved goal edits",
+      "problem": "GoalForm resets event/day state during render whenever the saved goal key changes, discarding anything typed but unsaved.",
+      "impact": "Trigger is narrow: the saved goal must change (refresh after another tab/device edit) while the user is mid-edit. Single-user app; workaround is retyping.",
+      "recommendation": "Only adopt the new goal when the form is not dirty."
+    },
+    {
+      "id": "CR-002",
+      "kind": "code",
+      "severity": "minor",
+      "triage": "advisory",
+      "type": "question",
+      "file": "src/you/actions.tsx",
+      "line": 411,
+      "title": "Save drops an existing goal target",
+      "problem": "GoalForm sends setGoal without target, and setGoal replaces the active goal with target null, so a target set earlier (e.g. via API) is erased on save.",
+      "impact": "Only affects goals carrying a target, which the UI cannot set; the spec says event + date only, so loss may be intended.",
+      "recommendation": "Question: is erasing target on Save intended? If not, pass current target through in setGoal."
+    }
+  ],
+  "deferred": []
+}

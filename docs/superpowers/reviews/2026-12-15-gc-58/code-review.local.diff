@@ -1,0 +1,334 @@
+diff --git a/src/app/api/you/route.ts b/src/app/api/you/route.ts
+index 0ebc527..176df01 100644
+--- a/src/app/api/you/route.ts
++++ b/src/app/api/you/route.ts
+@@ -64,6 +64,9 @@ export async function POST(request: Request) {
+       case 'setGoal':
+         await repo.setGoal({ event: input.event, date: input.date, target: input.target });
+         return Response.json({ ok: true }, { status: 201 });
++      case 'clearGoal':
++        await repo.clearGoal();
++        return Response.json({ ok: true });
+       case 'setKeyExpiry': {
+         const expiresOn = parseKeyExpiry(input.expiresOn);
+         const settings = settingsRepo(await getDb());
+diff --git a/src/app/you/__tests__/you-body.test.tsx b/src/app/you/__tests__/you-body.test.tsx
+index 7849c97..0678c07 100644
+--- a/src/app/you/__tests__/you-body.test.tsx
++++ b/src/app/you/__tests__/you-body.test.tsx
+@@ -56,7 +56,6 @@ describe('You body', () => {
+       'Today',
+       'Niggles and illness',
+       'Goal',
+-      'Training slots',
+       'Your situation',
+       'Weather',
+       'Data',
+@@ -94,7 +93,7 @@ describe('You body', () => {
+     expect(screen.queryByText('None active.')).toBeNull();
+   });
+ 
+-  it('says no goal is set, or shows the event, date and target', async () => {
++  it('says no goal is set, or shows the event and date', async () => {
+     const { unmount } = await renderBody();
+     expect(screen.getByText('No goal set.')).toBeInTheDocument();
+     unmount();
+@@ -102,10 +101,9 @@ describe('You body', () => {
+     await youProfileRepo(dbRef.db as Db).setGoal({
+       event: 'Half marathon',
+       date: '2030-10-12',
+-      target: '1:45',
+     });
+     await renderBody();
+-    expect(screen.getByText('Half marathon · 2030-10-12 · 1:45')).toBeInTheDocument();
++    expect(screen.getByText('Half marathon · 2030-10-12')).toBeInTheDocument();
+   });
+ 
+   it('shows a goal without a target as event and date only', async () => {
+@@ -114,22 +112,6 @@ describe('You body', () => {
+     expect(screen.getByText('Ten K · 2030-05-01')).toBeInTheDocument();
+   });
+ 
+-  it('says there are no training slots, or lists each with its weekday, kind and time', async () => {
+-    const { unmount } = await renderBody();
+-    expect(screen.getByText('No slots yet.')).toBeInTheDocument();
+-    unmount();
+-
+-    await youProfileRepo(dbRef.db as Db).addSlot({
+-      weekday: 2,
+-      start: '07:00',
+-      end: '08:30',
+-      kind: 'run',
+-    });
+-    await renderBody();
+-    expect(screen.getByText('Tue · run')).toBeInTheDocument();
+-    expect(screen.getByText('07:00–08:30')).toBeInTheDocument();
+-  });
+-
+   it('shows the saved situation text in the context box', async () => {
+     await settingsRepo(dbRef.db as Db).set('you.context', 'Recovering from a cold');
+     await renderBody();
+@@ -142,10 +124,10 @@ describe('You body', () => {
+     expect(screen.getByLabelText(/About you/)).toHaveValue('');
+   });
+ 
+-  it('keeps the Goal and Training slots headings beside the situation section', async () => {
++  it('keeps the Goal heading and drops Training slots beside the situation section', async () => {
+     await renderBody();
+     expect(screen.getByRole('heading', { name: 'Goal' })).toBeInTheDocument();
+-    expect(screen.getByRole('heading', { name: 'Training slots' })).toBeInTheDocument();
++    expect(screen.queryByRole('heading', { name: 'Training slots' })).not.toBeInTheDocument();
+   });
+ 
+   it('says the forecast is off until a place is set', async () => {
+diff --git a/src/app/you/you-body.tsx b/src/app/you/you-body.tsx
+index 2850cb1..d3a02d5 100644
+--- a/src/app/you/you-body.tsx
++++ b/src/app/you/you-body.tsx
+@@ -7,13 +7,14 @@ import {
+   AddNiggle,
+   ContextForm,
+   FeelingPills,
++  GoalForm,
+   KeyExpiryForm,
+   RefreshNow,
+   ResolveNiggle,
+   PlaceSearch,
+   RemoveLocation,
+ } from '@/you/actions';
+-import { formatLocal, keyExpiryLabel, WEEKDAYS } from '@/you/format';
++import { formatLocal, keyExpiryLabel } from '@/you/format';
+ import { getYouState } from '@/you/state';
+ 
+ const SYNC_LABEL: Record<string, string> = {
+@@ -83,33 +84,7 @@ export async function YouBody() {
+       </Section>
+ 
+       <Section title="Goal">
+-        {state.goal ? (
+-          <p className="text-[14px]">
+-            {state.goal.event} · {state.goal.date}
+-            {state.goal.target ? ` · ${state.goal.target}` : ''}
+-          </p>
+-        ) : (
+-          <p className="text-[13px] text-[var(--color-muted)]">No goal set.</p>
+-        )}
+-      </Section>
+-
+-      <Section title="Training slots">
+-        {state.slots.length === 0 ? (
+-          <p className="text-[13px] text-[var(--color-muted)]">No slots yet.</p>
+-        ) : (
+-          <ul className="flex flex-col gap-2 text-[14px]">
+-            {state.slots.map((s) => (
+-              <li key={s.id} className="flex justify-between">
+-                <span>
+-                  {WEEKDAYS[s.weekday]} · {s.kind}
+-                </span>
+-                <span className="font-mono text-[var(--color-muted)]">
+-                  {s.start}–{s.end}
+-                </span>
+-              </li>
+-            ))}
+-          </ul>
+-        )}
++        <GoalForm current={state.goal} />
+       </Section>
+ 
+       <Section title="Your situation">
+diff --git a/src/db/__tests__/you-profile.test.ts b/src/db/__tests__/you-profile.test.ts
+index 68958c3..5844a8e 100644
+--- a/src/db/__tests__/you-profile.test.ts
++++ b/src/db/__tests__/you-profile.test.ts
+@@ -82,6 +82,13 @@ describe('youProfileRepo goal', () => {
+     });
+   });
+ 
++  it('clearGoal leaves no active goal', async () => {
++    const repo = youProfileRepo(await createTestDb());
++    await repo.setGoal({ event: 'Spring 10k', date: '2030-04-01' });
++    await repo.clearGoal();
++    expect(await repo.activeGoal()).toBeUndefined();
++  });
++
+   it('returns undefined when no goal is set', async () => {
+     expect(await youProfileRepo(await createTestDb()).activeGoal()).toBeUndefined();
+   });
+diff --git a/src/db/repos/you-profile.ts b/src/db/repos/you-profile.ts
+index d7f8831..7f5f407 100644
+--- a/src/db/repos/you-profile.ts
++++ b/src/db/repos/you-profile.ts
+@@ -133,6 +133,11 @@ export function youProfileRepo(db: Db) {
+       });
+     },
+ 
++    /** Deactivates the active goal, if any. */
++    async clearGoal(): Promise<void> {
++      await db.update(goal).set({ active: false }).where(eq(goal.active, true));
++    },
++
+     async activeGoal(): Promise<GoalRow | undefined> {
+       const [row] = await db
+         .select()
+diff --git a/src/you/__tests__/state.test.ts b/src/you/__tests__/state.test.ts
+index befab79..f2dd784 100644
+--- a/src/you/__tests__/state.test.ts
++++ b/src/you/__tests__/state.test.ts
+@@ -26,19 +26,17 @@ describe('getYouState', () => {
+       feeling: null,
+       niggles: [],
+       goal: null,
+-      slots: [],
+       garminKey: 'missing',
+       sync: { state: 'never', lastSuccessAt: null },
+     });
+   });
+ 
+-  it('combines check-in, niggles, goal, slots and sync status', async () => {
++  it('combines check-in, niggles, goal and sync status', async () => {
+     const db = await createTestDb();
+     const repo = youProfileRepo(db);
+     await repo.setFeeling('2030-03-10', 'good');
+     await repo.addNiggle({ label: 'Left calf', startedOn: '2030-03-08', severity: 2 });
+     await repo.setGoal({ event: 'Half marathon', date: '2030-10-12', target: 'sub 1:45' });
+-    await repo.addSlot({ weekday: 1, start: '18:00', end: '19:30', kind: 'run' });
+     const run = await syncRunRepo(db).start('schedule');
+     await syncRunRepo(db).finish(run.id);
+ 
+@@ -48,7 +46,6 @@ describe('getYouState', () => {
+       expect.objectContaining({ label: 'Left calf', severity: 2, startedOn: '2030-03-08' }),
+     ]);
+     expect(state.goal).toEqual({ event: 'Half marathon', date: '2030-10-12', target: 'sub 1:45' });
+-    expect(state.slots).toEqual([expect.objectContaining({ weekday: 1, start: '18:00' })]);
+     expect(state.sync.state).toBe('ok');
+     expect(state.sync.lastSuccessAt).not.toBeNull();
+     expect(state.garminKey).toBe('configured');
+diff --git a/src/you/actions.tsx b/src/you/actions.tsx
+index 934d564..4dcb0c3 100644
+--- a/src/you/actions.tsx
++++ b/src/you/actions.tsx
+@@ -386,3 +386,84 @@ export function KeyExpiryForm({ current }: { current: string | null }) {
+     </form>
+   );
+ }
++
++const FIELD =
++  'mt-1 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-1)] p-2 text-[14px] text-[var(--color-text)]';
++
++/** Sets, replaces or clears the training goal (event and date). */
++export function GoalForm({ current }: { current: { event: string; date: string } | null }) {
++  const { send, pending, error } = useYouAction();
++  const [event, setEvent] = useState(current?.event ?? '');
++  const [day, setDay] = useState(current?.date ?? '');
++  const key = current ? `${current.event}|${current.date}` : '';
++  const [synced, setSynced] = useState(key);
++  // Adopt the saved goal during render when the screen refreshed with a new one.
++  if (key !== synced) {
++    setSynced(key);
++    setEvent(current?.event ?? '');
++    setDay(current?.date ?? '');
++  }
++  return (
++    <form
++      className="flex flex-col gap-2"
++      onSubmit={(e) => {
++        e.preventDefault();
++        send({ action: 'setGoal', event, date: day });
++      }}
++    >
++      {current ? (
++        <p className="text-[14px]">
++          {current.event} · {current.date}
++        </p>
++      ) : (
++        <p className="text-[13px] text-[var(--color-muted)]">No goal set.</p>
++      )}
++      <label className="text-[12px] text-[var(--color-muted)]">
++        Event
++        <input
++          required
++          maxLength={120}
++          value={event}
++          onChange={(e) => {
++            setEvent(e.target.value);
++          }}
++          className={FIELD}
++        />
++      </label>
++      <label className="text-[12px] text-[var(--color-muted)]">
++        Date
++        <input
++          required
++          type="date"
++          value={day}
++          onChange={(e) => {
++            setDay(e.target.value);
++          }}
++          className={FIELD}
++        />
++      </label>
++      <div className="flex gap-2">
++        <button type="submit" disabled={pending} className="btn btn-primary">
++          Save goal
++        </button>
++        {current && (
++          <button
++            type="button"
++            disabled={pending}
++            onClick={() => {
++              send({ action: 'clearGoal' });
++            }}
++            className="btn"
++          >
++            Clear goal
++          </button>
++        )}
++      </div>
++      {error && (
++        <p role="alert" className="text-[13px] text-[var(--color-bad)]">
++          {error}
++        </p>
++      )}
++    </form>
++  );
++}
+diff --git a/src/you/state.ts b/src/you/state.ts
+index 1220a31..06e35a1 100644
+--- a/src/you/state.ts
++++ b/src/you/state.ts
+@@ -20,7 +20,6 @@ export interface YouState {
+     startedOn: string;
+   }[];
+   goal: { event: string; date: string; target: string | null } | null;
+-  slots: { id: string; weekday: number; start: string; end: string; kind: string }[];
+   sync: { state: SyncStatus['state']; lastSuccessAt: string | null; nextPullAt: string };
+   /** True when Garmin rejected the key on the latest pulls (401), whatever the typed expiry date says. */
+   keyInvalid: boolean;
+@@ -74,12 +73,11 @@ export async function getYouState(
+   const now = opts.now ?? new Date();
+   const today = localDay(now);
+   const repo = youProfileRepo(db);
+-  const [checkin, niggles, goal, slots, sync, expiresOn, location, weatherAt, savedContext] =
++  const [checkin, niggles, goal, sync, expiresOn, location, weatherAt, savedContext] =
+     await Promise.all([
+       repo.feelingOn(today),
+       repo.activeNiggles(),
+       repo.activeGoal(),
+-      repo.activeSlots(),
+       getSyncStatus(db, { running: opts.running, now }),
+       settingsRepo(db).get('garmin.keyExpiresOn'),
+       settingsRepo(db).get('weather.location'),
+@@ -91,13 +89,6 @@ export async function getYouState(
+     feeling: checkin?.feeling ?? null,
+     niggles: niggles.map(toNiggle),
+     goal: goal ? { event: goal.event, date: goal.date, target: goal.target } : null,
+-    slots: slots.map((s) => ({
+-      id: s.id,
+-      weekday: s.weekday,
+-      start: s.start,
+-      end: s.end,
+-      kind: s.kind,
+-    })),
+     sync: { state: sync.state, lastSuccessAt: sync.lastSuccessAt, nextPullAt: sync.nextPullAt },
+     keyInvalid: sync.keyInvalid.count > 0,
+     garminKey: opts.garminKey,

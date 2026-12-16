@@ -1,0 +1,26 @@
+[
+  {
+    "location": "src/you/actions.tsx:GoalForm onSubmit",
+    "trigger_condition": "Existing goal has a target; user edits event/date and saves via GoalForm",
+    "guard_snippet": "send({ action: 'setGoal', event, date: day, target: current?.target })",
+    "potential_consequence": "setGoal replaces the active goal without target; the saved target is silently erased"
+  },
+  {
+    "location": "src/you/state.ts:YouState.goal / src/you/actions.tsx:GoalForm",
+    "trigger_condition": "Goal with target exists (set earlier or via API); form and display omit target",
+    "guard_snippet": "render current.target in GoalForm and widen its prop type to include target",
+    "potential_consequence": "Target is stored and still returned by state but never shown or editable in the UI"
+  },
+  {
+    "location": "src/plan/recommend/state.ts:95",
+    "trigger_condition": "Training slots still consumed by recommend state while the You screen no longer shows them",
+    "guard_snippet": "keep a slots editor/display on You, or confirm another UI manages activeSlots",
+    "potential_consequence": "Slots that drive recommendations become invisible, and users cannot review or know about them"
+  },
+  {
+    "location": "src/you/actions.tsx:GoalForm render-time sync",
+    "trigger_condition": "Goal prop changes (refresh or other tab) while the user is typing unsaved edits",
+    "guard_snippet": "only adopt the new goal when the form is not dirty",
+    "potential_consequence": "Unsaved typed event or date is overwritten by the refreshed saved values"
+  }
+]
