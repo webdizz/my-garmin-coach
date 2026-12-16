@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Tone } from '@/mock/screens';
 import { Card, Screen, ScreenHeader, Section, Tag, TONE_TEXT } from '@/components/mock-ui';
-import { LineChart } from '@/components/mock-charts';
 import type { Signal, ReadinessComponent, ReadinessLabel } from '@/metrics/types';
 import { INFORMATIONAL_NOTE } from '@/metrics/signals';
 import { formatLocal } from '@/you/format';
@@ -171,7 +170,7 @@ export function TodayBody({
   /** Slot for controls rendered below the screen. */
   footer?: ReactNode;
 }) {
-  const { readiness, tiles, load, sync, rhr } = state;
+  const { readiness, tiles, load, sync } = state;
   const syncTag = SYNC_TAG[sync.state];
   const scoreTone = readiness.label ? LABEL_TONE[readiness.label] : 'neutral';
   const hrvDelta = tiles.hrv.delta;
@@ -331,27 +330,6 @@ export function TodayBody({
           ))}
         </Section>
       )}
-
-      <Card>
-        <p className="mb-2 text-[12px] text-[var(--color-muted)]">
-          Resting HR, last 30 days
-          {rhr.band ? ' · shaded: your 7-day range' : ''}
-        </p>
-        {rhr.values.every((v) => v === null) ? (
-          <p className="text-[13px] text-[var(--color-muted)]">
-            No resting HR in the last 30 days.
-          </p>
-        ) : (
-          <LineChart
-            data={rhr.values}
-            color="warn"
-            min={rhr.min}
-            max={rhr.max}
-            band={rhr.band ?? undefined}
-            label="Resting HR, last 30 days"
-          />
-        )}
-      </Card>
 
       <p className="text-center text-[11px] text-[var(--color-dimmed)]">{INFORMATIONAL_NOTE}</p>
       {footer}

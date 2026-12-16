@@ -135,10 +135,10 @@ describe('TodayBody with stored data', () => {
     expect(screen.getAllByText(INFORMATIONAL_NOTE, { exact: false }).length).toBeGreaterThan(0);
   });
 
-  it('draws the 30-day resting HR chart labelled with its shaded baseline', () => {
+  it('no longer renders the 30-day resting HR chart card', () => {
     render(<TodayBody state={full} />);
-    expect(screen.getByRole('img', { name: 'Resting HR, last 30 days' })).toBeInTheDocument();
-    expect(screen.getByText(/shaded: your 7-day range/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Resting HR, last 30 days' })).toBeNull();
+    expect(screen.queryByText(/shaded: your 7-day range/)).toBeNull();
   });
 
   it('renders the banner and footer slots', () => {
@@ -243,7 +243,6 @@ describe('TodayBody degraded states', () => {
     expect(screen.getByText('No sleep recorded for today yet')).toBeInTheDocument();
     expect(screen.getByText('No resting HR for today yet')).toBeInTheDocument();
     expect(screen.getByText('No VO₂max reading yet')).toBeInTheDocument();
-    expect(screen.getByText('No resting HR in the last 30 days.')).toBeInTheDocument();
     expect(screen.getByText(/Training load ratio not available yet/)).toBeInTheDocument();
     expect(screen.queryByText('Signals')).toBeNull();
     expect(screen.queryByText(/No signals\./)).toBeNull();

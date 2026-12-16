@@ -417,35 +417,6 @@ describe('TodayBody signals', () => {
   });
 });
 
-describe('TodayBody resting HR card', () => {
-  it('names the shaded band only when the chart has one', () => {
-    const { unmount } = render(<TodayBody state={base()} />);
-    expect(
-      screen.getByText(/Resting HR, last 30 days · shaded: your 7-day range/)
-    ).toBeInTheDocument();
-    unmount();
-
-    render(
-      <TodayBody state={base({ rhr: { values: RHR_VALUES, band: null, min: 46, max: 60 } })} />
-    );
-    expect(screen.getByText('Resting HR, last 30 days', { exact: true })).toBeInTheDocument();
-  });
-
-  it('says there is no resting HR, and draws no chart, when every day is empty', () => {
-    render(
-      <TodayBody state={base({ rhr: { values: [null, null], band: null, min: 0, max: 1 } })} />
-    );
-    expect(screen.getByText('No resting HR in the last 30 days.')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Resting HR, last 30 days' })).toBeNull();
-  });
-
-  it('draws the chart when there is at least one reading', () => {
-    render(<TodayBody state={base()} />);
-    expect(screen.queryByText('No resting HR in the last 30 days.')).toBeNull();
-    expect(screen.getByRole('img', { name: 'Resting HR, last 30 days' })).toBeInTheDocument();
-  });
-});
-
 describe('TodayBody detail branches', () => {
   it('titles the combined resting HR and HRV signal', () => {
     render(
