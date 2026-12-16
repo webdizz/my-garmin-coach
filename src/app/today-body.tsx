@@ -8,6 +8,7 @@ import { formatLocal } from '@/you/format';
 import {
   deltaTone,
   formatBpm,
+  formatClock,
   formatDelta,
   formatHoursMinutes,
   formatMs,
@@ -151,6 +152,7 @@ export function TodayBody({
   const hrvDelta = tiles.hrv.delta;
   const rhrDelta = tiles.rhr.delta;
   const vo2 = tiles.vo2max;
+  const sleepTiming = tiles.sleepTiming;
 
   return (
     <Screen>
@@ -264,6 +266,23 @@ export function TodayBody({
                 : formatDelta(vo2.delta30d, 'in 30 d') || `last reading ${vo2.date}`
             }
             tone={deltaTone(vo2.delta30d, true)}
+          />
+          <Tile
+            label="Sleep timing"
+            value={
+              sleepTiming.startMs === null || sleepTiming.endMs === null
+                ? '—'
+                : `${formatClock(sleepTiming.startMs)}–${formatClock(sleepTiming.endMs)}`
+            }
+            unit=""
+            detail={
+              sleepTiming.startMs === null && sleepTiming.endMs === null
+                ? 'No sleep timing for today yet'
+                : sleepTiming.bedtimeDeltaMin !== null
+                  ? formatDelta(Math.round(sleepTiming.bedtimeDeltaMin), 'vs usual bedtime', 'min')
+                  : 'Bedtime usual needs 4 nights'
+            }
+            tone={sleepTiming.tone}
           />
         </div>
       </Section>

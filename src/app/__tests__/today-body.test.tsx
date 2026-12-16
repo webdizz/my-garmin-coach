@@ -145,6 +145,64 @@ describe('TodayBody with stored data', () => {
   });
 });
 
+describe('TodayBody sleep timing tile', () => {
+  const BED_MS = Date.UTC(2030, 2, 9, 23, 40);
+  const WAKE_MS = Date.UTC(2030, 2, 10, 6, 55);
+  const timed: TodayState = {
+    ...full,
+    tiles: {
+      ...full.tiles,
+      sleepTiming: { startMs: BED_MS, endMs: WAKE_MS, bedtimeDeltaMin: -12, tone: 'ok' },
+    },
+  };
+
+  function tile(label: string): HTMLElement {
+    const el = screen.getByText(label, { selector: 'p' });
+    const card = el.parentElement;
+    if (!card) throw new Error(`no tile for ${label}`);
+    return card;
+  }
+
+  it('shows the sleep timing as the fifth Overnight tile, after VO2max', () => {
+    render(<TodayBody state={timed} />);
+    const sleepTiming = tile('Sleep timing');
+    expect(sleepTiming).toHaveTextContent('23:40–06:55');
+    expect(sleepTiming).toHaveTextContent('▼ 12 min vs usual bedtime');
+    const vo2 = tile('VO₂max');
+    expect(
+      vo2.compareDocumentPosition(sleepTiming) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(sleepTiming.parentElement?.lastElementChild).toBe(sleepTiming);
+  });
+
+  it('shows a dash and "No sleep timing" copy when there are no times', () => {
+    render(<TodayBody state={empty} />);
+    expect(tile('Sleep timing')).toHaveTextContent('—');
+    expect(screen.getByText('No sleep timing for today yet')).toBeInTheDocument();
+  });
+
+  it('shows the times and "needs 4 nights" copy when the usual bedtime is not yet known', () => {
+    render(
+      <TodayBody
+        state={{
+          ...timed,
+          tiles: {
+            ...timed.tiles,
+            sleepTiming: {
+              startMs: BED_MS,
+              endMs: WAKE_MS,
+              bedtimeDeltaMin: null,
+              tone: 'neutral',
+            },
+          },
+        }}
+      />
+    );
+    expect(tile('Sleep timing')).toHaveTextContent('23:40–06:55');
+    expect(screen.getByText('Bedtime usual needs 4 nights')).toBeInTheDocument();
+  });
+});
+
 describe('TodayBody degraded states', () => {
   it('labels every missing input and invents no number', () => {
     render(<TodayBody state={empty} />);
