@@ -1,5 +1,6 @@
 import type { ActivityRow } from '@/db/schema';
 import { addDays, parseDay } from '@/db/repos/day';
+import { median as medianOfValues } from '@/metrics/baselines';
 import { classifyIntensity, durationBucket, type DurationBucket, type Intensity } from './classify';
 import { sportFamily } from './sport';
 
@@ -30,11 +31,7 @@ export interface Template {
 /** Median of the non-null values, or null when there are none. */
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
-  // Stryker disable next-line MethodExpression: values is always a fresh array from medianOf, so the copy is unobservable
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[mid];
-  return (sorted[mid - 1] + sorted[mid]) / 2;
+  return medianOfValues(values);
 }
 
 function medianOf(rows: ActivityRow[], pick: (r: ActivityRow) => number | null): number | null {

@@ -5,6 +5,7 @@ import { youProfileRepo } from '../../db/repos/you-profile';
 import { computeMetrics } from '../../metrics';
 import { loadMetricInputs } from '../../metrics/load-inputs';
 import { addDays } from '../../metrics/dates';
+import { median as medianOfValues } from '../../metrics/baselines';
 import { localDay, localDayIn } from '../../you/state';
 import { settingsRepo } from '../../db/repos/settings';
 import { DEFAULT_WEATHER_LIMITS } from '../../db/repos/plan-rules';
@@ -37,9 +38,7 @@ export interface TodayOptionsState {
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return medianOfValues(values);
 }
 
 /** Today and tomorrow from stored rows. A row older than `WEATHER_MAX_AGE_MS` counts as missing. */
