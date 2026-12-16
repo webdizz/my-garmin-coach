@@ -239,6 +239,18 @@ describe('getTodayState: sleepTiming tile', () => {
     expect(tiles.sleepTiming.tone).toBe('ok');
   });
 
+  it('usual bedtime is the median, not the mean: uneven previous nights give a delta of 60, not 0', async () => {
+    const db = await createTestDb();
+    // minutes from noon: 22:00 = 600, 02:00 = 840 → median 600, mean 660
+    for (let k = 1; k <= 3; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 22, 0) });
+    }
+    await sleepNightRepo(db).upsert(day(-4), { sleepStartLocalMs: at(-4, 2, 0) });
+    await sleepNightRepo(db).upsert(day(0), { sleepStartLocalMs: at(0, 23, 0) });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.bedtimeDeltaMin).toBe(60);
+  });
+
   it('exactly 3 nights with start times: no usual bedtime, so no delta and a neutral tone', async () => {
     const db = await createTestDb();
     for (let k = 1; k <= 3; k++) {
