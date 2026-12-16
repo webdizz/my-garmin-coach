@@ -1,11 +1,4 @@
-import {
-  barGeometry,
-  CHART_H,
-  CHART_W,
-  lineGeometry,
-  type BarBox,
-  type LineOpts,
-} from './chart-geometry';
+import { barGeometry, CHART_W, type BarBox } from './chart-geometry';
 
 /** Week chart: 90px viewport, bars in the top 74px, day labels in the strip below. */
 const WEEK_H = 90;
@@ -14,50 +7,9 @@ const WEEK_BOX: BarBox = { top: 6, bottom: 74 };
 
 const COLORS = {
   accent: '#c4f24a',
-  ok: '#5eead4',
   warn: '#fbbf24',
-  bad: '#fb7185',
-  blue: '#7cb8ff',
   muted: '#8b9aa8',
 } as const;
-
-export type ChartColor = keyof typeof COLORS;
-
-/** Server-rendered SVG line chart. Pure markup, so it needs no client JS. */
-export function LineChart({
-  data,
-  color = 'accent',
-  label,
-  ...opts
-}: { data: readonly (number | null)[]; color?: ChartColor; label: string } & LineOpts) {
-  const g = lineGeometry(data, opts);
-  const c = COLORS[color];
-  return (
-    <svg
-      viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-      role="img"
-      aria-label={label}
-      className="h-[120px] w-full"
-    >
-      {g.gridY.map((yy) => (
-        <line key={yy} x1="0" x2={CHART_W} y1={yy} y2={yy} stroke="#1b232b" />
-      ))}
-      {g.bandY && (
-        <rect
-          x="0"
-          width={CHART_W}
-          y={g.bandY.top}
-          height={g.bandY.height}
-          fill={COLORS.ok}
-          opacity=".08"
-        />
-      )}
-      <path d={g.area} fill={c} opacity=".07" />
-      <path d={g.path} fill="none" stroke={c} strokeWidth="2" strokeLinejoin="round" />
-      {g.hasEnd && <circle cx={g.endX} cy={g.endY} r="4" fill={c} />}
-    </svg>
-  );
-}
 
 /** Server-rendered SVG bar chart for 0–100 load or minutes. */
 export function BarChart({

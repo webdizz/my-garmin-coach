@@ -1,14 +1,9 @@
 /** @jest-environment jsdom */
 import { render, screen } from '@testing-library/react';
-import { BarChart, LineChart } from '../mock-charts';
+import { BarChart } from '../mock-charts';
 import { Card, SampleNote, ScreenHeader, Section, Tag, TONE_TEXT } from '../mock-ui';
 
 describe('mock chart components', () => {
-  it('renders a labelled line chart with a band', () => {
-    render(<LineChart data={[1, 2, 3]} min={0} max={4} band={[1, 3]} label="HRV" />);
-    expect(screen.getByRole('img', { name: 'HRV' })).toBeInTheDocument();
-  });
-
   it('renders the bar chart with highlighted and empty bars', () => {
     render(
       <BarChart values={[0, 95, 40]} labels={['Mon', 'Tue', 'Wed']} highlight={[2]} label="Week" />
