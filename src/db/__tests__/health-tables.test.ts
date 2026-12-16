@@ -71,6 +71,23 @@ describe('sleepNightRepo', () => {
     expect(await repo.get(DAY)).toMatchObject({ sleepSeconds: 25200, score: 82 });
     expect(await repo.range(DAY, DAY)).toHaveLength(1);
   });
+
+  it('round-trips the sleep start and end local timestamps', async () => {
+    const repo = sleepNightRepo(await createTestDb());
+    await repo.upsert(DAY, { sleepStartLocalMs: 1_000_000, sleepEndLocalMs: 2_000_000 });
+    expect(await repo.get(DAY)).toMatchObject({
+      sleepStartLocalMs: 1_000_000,
+      sleepEndLocalMs: 2_000_000,
+    });
+  });
+
+  it('reads null sleep timestamps when a night has none', async () => {
+    const repo = sleepNightRepo(await createTestDb());
+    await repo.upsert(DAY, { sleepSeconds: 25200 });
+    const row = await repo.get(DAY);
+    expect(row?.sleepStartLocalMs).toBeNull();
+    expect(row?.sleepEndLocalMs).toBeNull();
+  });
 });
 
 describe('vo2maxRepo and fitnessAgeRepo', () => {
