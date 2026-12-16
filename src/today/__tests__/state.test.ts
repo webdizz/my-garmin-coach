@@ -215,3 +215,88 @@ describe('greetingFor', () => {
     expect(greetingFor(23)).toBe('Good evening');
   });
 });
+
+describe('getTodayState: sleepTiming tile', () => {
+  /** Local wall-clock ms for the day `offset` from ASOF, read back with UTC getters. */
+  const at = (offset: number, h: number, m: number) => Date.UTC(2030, 2, 10 + offset, h, m);
+
+  it('the wake time is today’s wake, not yesterday’s', async () => {
+    const db = await createTestDb();
+    await sleepNightRepo(db).upsert(day(-1), { sleepEndLocalMs: at(-1, 6, 50) });
+    await sleepNightRepo(db).upsert(day(0), { sleepEndLocalMs: at(0, 6, 55) });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.endMs).toBe(at(0, 6, 55));
+  });
+
+  it('exactly 4 previous nights with start times: bedtime delta is today minus usual, tone ok', async () => {
+    const db = await createTestDb();
+    for (let k = 1; k <= 4; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 0, 20) });
+    }
+    await sleepNightRepo(db).upsert(day(0), { sleepStartLocalMs: at(0, 23, 40) });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.bedtimeDeltaMin).toBe(-40);
+    expect(tiles.sleepTiming.tone).toBe('ok');
+  });
+
+  it('exactly 3 nights with start times: no usual bedtime, so no delta and a neutral tone', async () => {
+    const db = await createTestDb();
+    for (let k = 1; k <= 3; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 0, 20) });
+    }
+    await sleepNightRepo(db).upsert(day(0), { sleepStartLocalMs: at(0, 23, 40) });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.bedtimeDeltaMin).toBeNull();
+    expect(tiles.sleepTiming.tone).toBe('neutral');
+    expect(tiles.sleepTiming.startMs).toBe(at(0, 23, 40));
+  });
+
+  it('the delta crosses midnight: 23:59 usual and 00:00 today is +1, not +1439', async () => {
+    const db = await createTestDb();
+    for (let k = 1; k <= 4; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 23, 59) });
+    }
+    await sleepNightRepo(db).upsert(day(0), { sleepStartLocalMs: at(0, 0, 0) });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.bedtimeDeltaMin).toBe(1);
+  });
+
+  it('a BEHIND alignment with a delta sets the tone to warn', async () => {
+    const db = await createTestDb();
+    for (let k = 1; k <= 4; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 0, 20) });
+    }
+    await sleepNightRepo(db).upsert(day(0), {
+      sleepStartLocalMs: at(0, 23, 40),
+      alignmentStatus: 'BEHIND',
+    });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming.bedtimeDeltaMin).toBe(-40);
+    expect(tiles.sleepTiming.tone).toBe('warn');
+  });
+
+  it('today with no timestamps: nulls and a neutral tone, even with a usual bedtime', async () => {
+    const db = await createTestDb();
+    for (let k = 1; k <= 4; k++) {
+      await sleepNightRepo(db).upsert(day(-k), { sleepStartLocalMs: at(-k, 0, 20) });
+    }
+    await sleepNightRepo(db).upsert(day(0), { sleepSeconds: 26000 });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.sleepTiming).toEqual({
+      startMs: null,
+      endMs: null,
+      bedtimeDeltaMin: null,
+      tone: 'neutral',
+    });
+  });
+
+  it('empty database: the tile is all nulls and neutral', async () => {
+    const state = await getTodayState(await createTestDb(), { running: false, now: NOW });
+    expect(state.tiles.sleepTiming).toEqual({
+      startMs: null,
+      endMs: null,
+      bedtimeDeltaMin: null,
+      tone: 'neutral',
+    });
+  });
+});

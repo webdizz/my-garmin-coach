@@ -76,6 +76,7 @@ const full: TodayState = {
     sleep: { seconds: 25920, score: 81, deepSeconds: 5040 },
     rhr: { value: 54, delta: 2 },
     vo2max: { value: 52.1, sport: 'generic', date: '2030-03-05', delta30d: 1 },
+    sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
   },
   rhr: { values: rhrValues, band: [51, 53], min: 46, max: 60 },
 };
@@ -99,6 +100,7 @@ const empty: TodayState = {
     sleep: { seconds: null, score: null, deepSeconds: null },
     rhr: { value: null, delta: null },
     vo2max: { value: null, sport: null, date: null, delta30d: null },
+    sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
   },
   rhr: { values: rhrValues.map(() => null), band: null, min: 0, max: 1 },
 };

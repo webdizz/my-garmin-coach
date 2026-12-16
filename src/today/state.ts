@@ -6,6 +6,8 @@ import { computeMetrics } from '../metrics';
 import { loadMetricInputs } from '../metrics/load-inputs';
 import type { Baseline, MetricsResult, ReadinessResult, Signal } from '../metrics/types';
 import { addDays, lastDays } from '../metrics/dates';
+import { baseline, median } from '../metrics/baselines';
+import { minutesFromNoon, type DeltaTone } from './format';
 import { getSyncStatus, type SyncStatus } from '../sync';
 import { localDay } from '../you/state';
 
@@ -37,6 +39,13 @@ export interface TodayState {
       sport: string | null;
       date: string | null;
       delta30d: number | null;
+    };
+    /** Wake and bedtime for the day, with bedtime against the usual (median) bedtime. Display only. */
+    sleepTiming: {
+      startMs: number | null;
+      endMs: number | null;
+      bedtimeDeltaMin: number | null;
+      tone: DeltaTone;
     };
   };
   /** Resting HR for the last 30 days, oldest first. `null` is a missing day, drawn as a gap. */
@@ -106,6 +115,18 @@ export async function getTodayState(
   const vs = (value: number | null, base: Baseline | null) =>
     value !== null && base !== null ? value - base.value : null;
 
+  const bedtimeSeries = sleepRows.flatMap((r) =>
+    r.date !== asOf && r.sleepStartLocalMs !== null
+      ? [{ date: r.date, value: minutesFromNoon(r.sleepStartLocalMs) }]
+      : []
+  );
+  const usualBedtime = baseline(bedtimeSeries, asOf, { reducer: median });
+  const startMs = sleepToday?.sleepStartLocalMs ?? null;
+  const bedtimeDeltaMin =
+    usualBedtime && startMs !== null ? minutesFromNoon(startMs) - usualBedtime.value : null;
+  const sleepTone: DeltaTone =
+    bedtimeDeltaMin === null ? 'neutral' : sleepToday?.alignmentStatus === 'BEHIND' ? 'warn' : 'ok';
+
   const chartDays = lastDays(asOf, RHR_CHART_DAYS);
   const chartValues = chartDays.map((d) => byDay.get(d)?.restingHr ?? null);
   const baselineWindow = lastDays(addDays(asOf, -1), BASELINE_DAYS);
@@ -138,6 +159,12 @@ export async function getTodayState(
       },
       rhr: { value: rhrValue, delta: vs(rhrValue, metrics.baselines.rhr) },
       vo2max: vo2Tile(vo2Rows, asOf),
+      sleepTiming: {
+        startMs,
+        endMs: sleepToday?.sleepEndLocalMs ?? null,
+        bedtimeDeltaMin,
+        tone: sleepTone,
+      },
     },
     rhr: {
       values: chartValues,
