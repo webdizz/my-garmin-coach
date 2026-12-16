@@ -108,12 +108,14 @@ function Tile({
   label,
   value,
   unit,
+  extra,
   detail,
   tone,
 }: {
   label: string;
   value: string;
   unit: string;
+  extra?: ReactNode;
   detail: string;
   tone: DeltaTone;
 }) {
@@ -126,6 +128,7 @@ function Tile({
           <small className="text-[12px] font-normal text-[var(--color-muted)]"> {unit}</small>
         )}
       </p>
+      {extra}
       <p className={`mt-1 text-[11px] ${TONE_TEXT[tone]}`}>{detail}</p>
     </Card>
   );
@@ -137,6 +140,12 @@ function sleepTimingValue(startMs: number | null, endMs: number | null): string 
   const end = endMs === null ? null : formatClock(endMs);
   if (start !== null && end !== null) return `${start}–${end}`;
   return start ?? end ?? '—';
+}
+
+/** Sleep window length as `7h15` from start and end; null unless both exist and end is after start. */
+function sleepDurationValue(startMs: number | null, endMs: number | null): string | null {
+  if (startMs === null || endMs === null || endMs <= startMs) return null;
+  return formatHoursMinutes((endMs - startMs) / 1000);
 }
 
 function evidenceText(e: Signal['evidence'][number]): string {
@@ -161,6 +170,7 @@ export function TodayBody({
   const rhrDelta = tiles.rhr.delta;
   const vo2 = tiles.vo2max;
   const sleepTiming = tiles.sleepTiming;
+  const sleepDuration = sleepDurationValue(sleepTiming.startMs, sleepTiming.endMs);
 
   return (
     <Screen>
@@ -277,8 +287,21 @@ export function TodayBody({
           />
           <Tile
             label="Sleep timing"
-            value={sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
+            value={sleepDuration ?? sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
             unit=""
+            extra={
+              sleepDuration !== null && (
+                <>
+                  <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                    {sleepTimingValue(sleepTiming.startMs, sleepTiming.endMs)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                    Time in bed from first to last timestamp; arrow compares bedtime with your
+                    usual.
+                  </p>
+                </>
+              )
+            }
             detail={
               sleepTiming.startMs === null && sleepTiming.endMs === null
                 ? 'No sleep timing for today yet'

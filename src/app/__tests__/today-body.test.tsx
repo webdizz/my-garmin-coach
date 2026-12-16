@@ -171,7 +171,11 @@ describe('TodayBody sleep timing tile', () => {
   it('shows the sleep timing as the fifth Overnight tile, after VO2max', () => {
     render(<TodayBody state={timed} />);
     const sleepTiming = tile('Sleep timing');
+    expect(valueOf(sleepTiming)).toBe('7h15');
     expect(sleepTiming).toHaveTextContent('23:40–06:55');
+    expect(sleepTiming).toHaveTextContent(
+      'Time in bed from first to last timestamp; arrow compares bedtime with your usual.'
+    );
     expect(sleepTiming).toHaveTextContent('▼ 12 min vs usual bedtime');
     const vo2 = tile('VO₂max');
     expect(
@@ -184,6 +188,7 @@ describe('TodayBody sleep timing tile', () => {
     render(<TodayBody state={empty} />);
     expect(tile('Sleep timing')).toHaveTextContent('—');
     expect(screen.getByText('No sleep timing for today yet')).toBeInTheDocument();
+    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
   });
 
   it('shows the times and "needs 4 nights" copy when the usual bedtime is not yet known', () => {
@@ -220,6 +225,7 @@ describe('TodayBody sleep timing tile', () => {
       />
     );
     expect(valueOf(tile('Sleep timing'))).toBe('23:40');
+    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
     expect(screen.getByText('▼ 12 min vs usual bedtime')).toBeInTheDocument();
   });
 
@@ -236,6 +242,27 @@ describe('TodayBody sleep timing tile', () => {
       />
     );
     expect(valueOf(tile('Sleep timing'))).toBe('06:55');
+  });
+});
+
+describe('TodayBody sleep timing fallback when end is not after start', () => {
+  it('shows the range, not a duration, when end is before start', () => {
+    const bed = Date.UTC(2030, 2, 10, 6, 55);
+    const wake = Date.UTC(2030, 2, 9, 23, 40);
+    render(
+      <TodayBody
+        state={{
+          ...full,
+          tiles: {
+            ...full.tiles,
+            sleepTiming: { startMs: bed, endMs: wake, bedtimeDeltaMin: null, tone: 'neutral' },
+          },
+        }}
+      />
+    );
+    const card = screen.getByText('Sleep timing', { selector: 'p' }).parentElement as HTMLElement;
+    expect(card.querySelectorAll('p')[1].textContent).toBe('06:55–23:40');
+    expect(screen.queryByText(/Time in bed/)).not.toBeInTheDocument();
   });
 });
 

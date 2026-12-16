@@ -3,6 +3,18 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## Sleep timing tile: duration as primary value
+
+**Added:**
+
+- The Sleep timing tile shows the sleep window length (end − start) as its value, with the `HH:MM–HH:MM` range, an explanation line and the ▲/▼ bedtime delta below.
+
+**Gotchas:**
+
+- Duration is the window end − start, not `sleepSeconds`. The Sleep tile still shows time asleep.
+- With a missing time, or an end not after the start, the tile falls back to the lone time, range or `—`.
+- `TodayState` and the usual-bedtime baseline are unchanged.
+
 ## GC-59: Today: sleep timing tile
 
 **Added:**
