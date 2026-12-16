@@ -245,7 +245,8 @@ describe('TodayBody degraded states', () => {
     expect(screen.getByText('No VO₂max reading yet')).toBeInTheDocument();
     expect(screen.getByText('No resting HR in the last 30 days.')).toBeInTheDocument();
     expect(screen.getByText(/Training load ratio not available yet/)).toBeInTheDocument();
-    expect(screen.getByText(/No signals\./)).toBeInTheDocument();
+    expect(screen.queryByText('Signals')).toBeNull();
+    expect(screen.queryByText(/No signals\./)).toBeNull();
   });
 
   it('marks inputs with no data as not weighted', () => {

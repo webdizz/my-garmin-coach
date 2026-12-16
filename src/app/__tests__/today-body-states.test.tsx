@@ -333,11 +333,10 @@ describe('TodayBody overnight tiles', () => {
 });
 
 describe('TodayBody signals', () => {
-  it('names the empty signal list plainly', () => {
+  it('hides the Signals section entirely when there are no signals', () => {
     render(<TodayBody state={base({ signals: [] })} />);
-    expect(
-      screen.getByText('No signals. Nothing in the recent data crosses a watch threshold.')
-    ).toBeInTheDocument();
+    expect(screen.queryByText('Signals')).toBeNull();
+    expect(screen.queryByText(/No signals\./)).toBeNull();
   });
 
   it('lists each signal with its title, severity tag, note and evidence', () => {

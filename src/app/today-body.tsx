@@ -315,15 +315,9 @@ export function TodayBody({
         </div>
       </Section>
 
-      <Section title="Signals">
-        {state.signals.length === 0 ? (
-          <Card>
-            <p className="text-[13px] text-[var(--color-muted)]">
-              No signals. Nothing in the recent data crosses a watch threshold.
-            </p>
-          </Card>
-        ) : (
-          state.signals.map((s) => (
+      {state.signals.length > 0 && (
+        <Section title="Signals">
+          {state.signals.map((s) => (
             <Card key={s.kind}>
               <div className="flex items-center justify-between gap-2">
                 <p className="font-semibold">{SIGNAL_TITLE[s.kind]}</p>
@@ -334,9 +328,9 @@ export function TodayBody({
                 {s.evidence.map(evidenceText).join(' · ')}
               </p>
             </Card>
-          ))
-        )}
-      </Section>
+          ))}
+        </Section>
+      )}
 
       <Card>
         <p className="mb-2 text-[12px] text-[var(--color-muted)]">
