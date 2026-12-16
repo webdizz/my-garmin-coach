@@ -6,6 +6,8 @@ import {
   parseFitnessAge,
   parseHrv,
   parseMorningWeight,
+  parseOvernightBattery,
+  BATTERY_MATCH_WINDOW_MS,
   parseRestingHr,
   parseSleep,
   parseStress,
@@ -400,5 +402,62 @@ describe('parseMorningWeight (GC-50)', () => {
         ],
       })
     ).toBe(81200);
+  });
+});
+
+describe('parseOvernightBattery (GC-60)', () => {
+  const START = 1_900_000_000_000;
+  const END = START + 8 * 3_600_000;
+  const sleep = { sleepStartTimestampGMT: START, sleepEndTimestampGMT: END };
+  const bb = (...pairs: unknown[]) => ({ bodyBatteryValuesArray: pairs });
+  const MIN = 60_000;
+
+  it('takes the wake level nearest sleep end from the day payload', () => {
+    const r = parseOvernightBattery(sleep, bb([END - 20 * MIN, 80], [END + 5 * MIN, 90]), null);
+    expect(r?.bodyBatteryAtWake).toBe(90);
+  });
+
+  it('finds the sleep-start level in the previous day payload', () => {
+    const r = parseOvernightBattery(sleep, bb([END, 95]), bb([START, 7]));
+    expect(r).toEqual({ bodyBatteryAtSleep: 7, bodyBatteryAtWake: 95 });
+  });
+
+  it('nearest reading wins for sleep start across both days', () => {
+    const r = parseOvernightBattery(sleep, bb([START + 10 * MIN, 12]), bb([START - 30 * MIN, 5]));
+    expect(r?.bodyBatteryAtSleep).toBe(12);
+  });
+
+  it('a tie goes to the earlier reading', () => {
+    const r = parseOvernightBattery(sleep, bb([START + 10 * MIN, 12]), bb([START - 10 * MIN, 5]));
+    expect(r?.bodyBatteryAtSleep).toBe(5);
+  });
+
+  it('matches exactly 90 minutes away but not 90 minutes + 1 ms', () => {
+    expect(BATTERY_MATCH_WINDOW_MS).toBe(5_400_000);
+    const at = parseOvernightBattery(sleep, bb([END + BATTERY_MATCH_WINDOW_MS, 60]), null);
+    expect(at?.bodyBatteryAtWake).toBe(60);
+    const over = parseOvernightBattery(sleep, bb([END + BATTERY_MATCH_WINDOW_MS + 1, 60]), null);
+    expect(over?.bodyBatteryAtWake).toBeNull();
+  });
+
+  it('skips null and "--" levels', () => {
+    const r = parseOvernightBattery(
+      sleep,
+      bb([END, null], [END + MIN, '--'], [END + 30 * MIN, 70]),
+      null
+    );
+    expect(r?.bodyBatteryAtWake).toBe(70);
+  });
+
+  it('gives null levels when battery payloads are missing', () => {
+    expect(parseOvernightBattery(sleep, undefined, undefined)).toEqual({
+      bodyBatteryAtSleep: null,
+      bodyBatteryAtWake: null,
+    });
+  });
+
+  it('returns null when sleep has no GMT timestamps', () => {
+    expect(parseOvernightBattery({ sleepTimeSeconds: 1 }, bb([END, 9]), null)).toBeNull();
+    expect(parseOvernightBattery(null, null, null)).toBeNull();
   });
 });

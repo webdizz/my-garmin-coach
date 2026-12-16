@@ -98,6 +98,45 @@ describe('projectDays', () => {
     expect((await sleepNightRepo(db).get(DAY))?.sleepSeconds).toBe(25200);
   });
 
+  it('stores overnight body battery from both days (GC-60)', async () => {
+    const db = await createTestDb();
+    const start = Date.parse(`${DAY}T00:00:00Z`) - 50 * 60_000;
+    const end = start + 8 * 3_600_000;
+    await seed(db, 'sleep', {
+      sleepTimeSeconds: 28800,
+      sleepStartTimestampGMT: start,
+      sleepEndTimestampGMT: end,
+    });
+    await seed(db, 'body_battery', { bodyBatteryValuesArray: [[end, 91]] });
+    await rawJsonRepo(db).upsert(
+      { source: SRC, kind: 'body_battery', date: '2030-03-09' },
+      { bodyBatteryValuesArray: [[start, 7]] }
+    );
+    const result = await projectDays(db, [DAY]);
+    expect(result.failedDays).toBe(0);
+    const row = await sleepNightRepo(db).get(DAY);
+    expect(row?.bodyBatteryAtSleep).toBe(7);
+    expect(row?.bodyBatteryAtWake).toBe(91);
+  });
+
+  it('projects overnight battery without the previous day payload (GC-60)', async () => {
+    const db = await createTestDb();
+    const start = Date.parse(`${DAY}T00:00:00Z`) + 60_000;
+    const end = start + 8 * 3_600_000;
+    await seed(db, 'sleep', { sleepStartTimestampGMT: start, sleepEndTimestampGMT: end });
+    await seed(db, 'body_battery', {
+      bodyBatteryValuesArray: [
+        [start, 12],
+        [end, 88],
+      ],
+    });
+    const result = await projectDays(db, [DAY]);
+    expect(result.failedDays).toBe(0);
+    const row = await sleepNightRepo(db).get(DAY);
+    expect(row?.bodyBatteryAtSleep).toBe(12);
+    expect(row?.bodyBatteryAtWake).toBe(88);
+  });
+
   it('is idempotent: projecting twice leaves one row per entity', async () => {
     const db = await createTestDb();
     await seed(db, 'resting_hr', { restingHeartRate: 52 });

@@ -146,6 +146,10 @@ export const sleepNight = sqliteTable('sleep_night', {
   sleepStartLocalMs: integer(),
   /** Sleep end as ms since epoch, shifted to local wall time (GC-59). Null when absent. */
   sleepEndLocalMs: integer(),
+  /** Body battery level nearest sleep start, within 90 min (GC-60). Null when no reading. */
+  bodyBatteryAtSleep: integer(),
+  /** Body battery level nearest wake, within 90 min (GC-60). Null when no reading. */
+  bodyBatteryAtWake: integer(),
 });
 
 /** VO₂max reading for a day. Garmin only returns days where the value changed. */

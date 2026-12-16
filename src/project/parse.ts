@@ -131,6 +131,65 @@ export function parseBodyBattery(
   };
 }
 
+/** A body battery reading must be within this many ms of the sleep boundary to count (GC-60). */
+export const BATTERY_MATCH_WINDOW_MS = 5_400_000;
+
+function batteryReadings(payload: unknown): Array<[number, number]> {
+  const arr = asObject(payload)?.bodyBatteryValuesArray;
+  if (!Array.isArray(arr)) return [];
+  const out: Array<[number, number]> = [];
+  for (const e of arr) {
+    if (!Array.isArray(e)) continue;
+    const t: unknown = e[0];
+    const level: unknown = e[1];
+    if (
+      typeof t === 'number' &&
+      Number.isFinite(t) &&
+      typeof level === 'number' &&
+      Number.isFinite(level)
+    ) {
+      out.push([t, level]);
+    }
+  }
+  return out;
+}
+
+function nearestLevel(readings: Array<[number, number]>, target: number): number | null {
+  let best: [number, number] | null = null;
+  let bestDist = Infinity;
+  for (const r of readings) {
+    const d = Math.abs(r[0] - target);
+    if (d > BATTERY_MATCH_WINDOW_MS) continue;
+    if (d < bestDist || (d === bestDist && best !== null && r[0] < best[0])) {
+      best = r;
+      bestDist = d;
+    }
+  }
+  return best ? best[1] : null;
+}
+
+/**
+ * Body battery level at sleep start and wake (GC-60), from the `[epochMs, level]` series.
+ * Sleep start searches the previous and current day; wake searches the current day only.
+ * Null when the sleep payload lacks numeric GMT start and end timestamps.
+ */
+export function parseOvernightBattery(
+  sleep: unknown,
+  batteryToday: unknown,
+  batteryPrev: unknown
+): { bodyBatteryAtSleep: number | null; bodyBatteryAtWake: number | null } | null {
+  const p = asObject(sleep);
+  const start = p?.sleepStartTimestampGMT;
+  const end = p?.sleepEndTimestampGMT;
+  if (typeof start !== 'number' || !Number.isFinite(start)) return null;
+  if (typeof end !== 'number' || !Number.isFinite(end)) return null;
+  const today = batteryReadings(batteryToday);
+  return {
+    bodyBatteryAtSleep: nearestLevel([...batteryReadings(batteryPrev), ...today], start),
+    bodyBatteryAtWake: nearestLevel(today, end),
+  };
+}
+
 /** Garmin may use negative values (-1, -2) as "no data" for stress. Those become null, not an error. */
 export function parseStress(payload: unknown): number | null {
   const level = num(asObject(asObject(payload)?.values)?.overallStressLevel);

@@ -15,6 +15,7 @@ import {
   parseFitnessAge,
   parseHrv,
   parseMorningWeight,
+  parseOvernightBattery,
   parseRestingHr,
   parseSleep,
   parseStress,
@@ -57,9 +58,18 @@ async function dailyPatch(get: Getter, day: string) {
 
 /** Writes one day's typed rows. Throws `DayInputError` when a value is one the repos reject. */
 async function projectOneDay(db: Db, get: Getter, day: string, counts: Counter): Promise<void> {
-  const sleepPatch = parseSleep(await get('sleep', day));
+  const sleepRaw = await get('sleep', day);
+  const sleepPatch = parseSleep(sleepRaw);
   if (sleepPatch) {
-    await sleepNightRepo(db).upsert(day, sleepPatch);
+    const prevDay = new Date(Date.parse(`${parseDay(day)}T00:00:00Z`) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const overnight = parseOvernightBattery(
+      sleepRaw,
+      await get('body_battery', day),
+      await get('body_battery', prevDay)
+    );
+    await sleepNightRepo(db).upsert(day, { ...sleepPatch, ...(overnight ?? {}) });
     counts.written++;
   }
 

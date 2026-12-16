@@ -99,6 +99,13 @@
       "when": 1797438457369,
       "tag": "0013_gc59_sleep_timing",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797449861981,
+      "tag": "0014_gc60_overnight_battery",
+      "breakpoints": true
     }
   ]
 }
