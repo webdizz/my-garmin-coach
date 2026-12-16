@@ -147,6 +147,41 @@ describe('TodayBody with stored data', () => {
   });
 });
 
+describe('TodayBody body battery tile', () => {
+  function withBattery(battery: { wake: number | null; gain: number | null }): TodayState {
+    return { ...full, tiles: { ...full.tiles, battery } };
+  }
+  function tile(): HTMLElement {
+    const card = screen.getByText('Body battery', { selector: 'p' }).parentElement;
+    if (!card) throw new Error('no body battery tile');
+    return card;
+  }
+
+  it('shows the wake level and the overnight gain', () => {
+    render(<TodayBody state={withBattery({ wake: 98, gain: 64 })} />);
+    expect(tile()).toHaveTextContent('98');
+    expect(tile()).toHaveTextContent('at wake');
+    expect(tile()).toHaveTextContent('▲ 64 overnight');
+  });
+
+  it('shows a drain as a down arrow, not a plus-minus', () => {
+    render(<TodayBody state={withBattery({ wake: 80, gain: -5 })} />);
+    expect(tile()).toHaveTextContent('▼ 5 overnight');
+    expect(tile()).not.toHaveTextContent('+-5');
+  });
+
+  it('says "level at wake" when the gain is unknown', () => {
+    render(<TodayBody state={withBattery({ wake: 98, gain: null })} />);
+    expect(tile()).toHaveTextContent('level at wake');
+  });
+
+  it('shows a dash and an empty-state line when there is no reading', () => {
+    render(<TodayBody state={withBattery({ wake: null, gain: null })} />);
+    expect(tile()).toHaveTextContent('—');
+    expect(screen.getByText('No body battery for last night yet')).toBeInTheDocument();
+  });
+});
+
 describe('TodayBody sleep timing tile', () => {
   const BED_MS = Date.UTC(2030, 2, 9, 23, 40);
   const WAKE_MS = Date.UTC(2030, 2, 10, 6, 55);
@@ -170,7 +205,7 @@ describe('TodayBody sleep timing tile', () => {
     return card.querySelectorAll('p')[1].textContent;
   }
 
-  it('shows the sleep timing as the fifth Overnight tile, after VO2max', () => {
+  it('shows the sleep timing as the fourth Overnight tile, after Sleep', () => {
     render(<TodayBody state={timed} />);
     const sleepTiming = tile('Sleep timing');
     expect(valueOf(sleepTiming)).toBe('7h15');
@@ -179,11 +214,17 @@ describe('TodayBody sleep timing tile', () => {
       'Time in bed from first to last timestamp; arrow compares bedtime with your usual.'
     );
     expect(sleepTiming).toHaveTextContent('▼ 12 min vs usual bedtime');
-    const vo2 = tile('VO₂max');
-    expect(
-      vo2.compareDocumentPosition(sleepTiming) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-    expect(sleepTiming.parentElement?.lastElementChild).toBe(sleepTiming);
+    const labels = Array.from(sleepTiming.parentElement?.children ?? []).map(
+      (c) => c.querySelector('p')?.textContent
+    );
+    expect(labels).toEqual([
+      'HRV',
+      'Resting HR',
+      'Sleep',
+      'Sleep timing',
+      'Body battery',
+      'VO₂max',
+    ]);
   });
 
   it('shows a dash and "No sleep timing" copy when there are no times', () => {

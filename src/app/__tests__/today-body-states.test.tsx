@@ -40,6 +40,7 @@ function base(over: Partial<TodayState> = {}): TodayState {
       sleep: { seconds: 25920, score: 81, deepSeconds: 5040 },
       rhr: { value: 54, delta: 2 },
       vo2max: { value: 52.1, sport: 'generic', date: '2030-03-05', delta30d: 1 },
+      battery: { wake: null, gain: null },
       sleepTiming: { startMs: null, endMs: null, bedtimeDeltaMin: null, tone: 'neutral' },
     },
     rhr: { values: RHR_VALUES, band: [51, 53], min: 46, max: 60 },

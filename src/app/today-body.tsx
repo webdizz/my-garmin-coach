@@ -255,17 +255,6 @@ export function TodayBody({
             tone={deltaTone(hrvDelta, true)}
           />
           <Tile
-            label="Sleep"
-            value={formatHoursMinutes(tiles.sleep.seconds)}
-            unit=""
-            detail={
-              tiles.sleep.seconds === null
-                ? 'No sleep recorded for today yet'
-                : `score ${tiles.sleep.score ?? '—'} · deep ${formatHoursMinutes(tiles.sleep.deepSeconds)}`
-            }
-            tone="neutral"
-          />
-          <Tile
             label="Resting HR"
             value={tiles.rhr.value === null ? '—' : String(Math.round(tiles.rhr.value))}
             unit="bpm"
@@ -277,15 +266,15 @@ export function TodayBody({
             tone={deltaTone(rhrDelta, false)}
           />
           <Tile
-            label="VO₂max"
-            value={vo2.value === null ? '—' : vo2.value.toFixed(1)}
-            unit="ml/kg/min"
+            label="Sleep"
+            value={formatHoursMinutes(tiles.sleep.seconds)}
+            unit=""
             detail={
-              vo2.value === null
-                ? 'No VO₂max reading yet'
-                : formatDelta(vo2.delta30d, 'in 30 d') || `last reading ${vo2.date}`
+              tiles.sleep.seconds === null
+                ? 'No sleep recorded for today yet'
+                : `score ${tiles.sleep.score ?? '—'} · deep ${formatHoursMinutes(tiles.sleep.deepSeconds)}`
             }
-            tone={deltaTone(vo2.delta30d, true)}
+            tone="neutral"
           />
           <Tile
             label="Sleep timing"
@@ -312,6 +301,28 @@ export function TodayBody({
                   : 'Bedtime usual needs 4 nights'
             }
             tone={sleepTiming.tone}
+          />
+          <Tile
+            label="Body battery"
+            value={tiles.battery.wake === null ? '—' : String(Math.round(tiles.battery.wake))}
+            unit={tiles.battery.wake === null ? '' : 'at wake'}
+            detail={
+              tiles.battery.wake === null
+                ? 'No body battery for last night yet'
+                : formatDelta(tiles.battery.gain, 'overnight') || 'level at wake'
+            }
+            tone="neutral"
+          />
+          <Tile
+            label="VO₂max"
+            value={vo2.value === null ? '—' : vo2.value.toFixed(1)}
+            unit="ml/kg/min"
+            detail={
+              vo2.value === null
+                ? 'No VO₂max reading yet'
+                : formatDelta(vo2.delta30d, 'in 30 d') || `last reading ${vo2.date}`
+            }
+            tone={deltaTone(vo2.delta30d, true)}
           />
         </div>
       </Section>

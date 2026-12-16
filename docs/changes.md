@@ -3,6 +3,21 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-60: Overnight body battery on Today
+
+**Added:**
+
+- Two columns for the overnight body battery: level at wake and gain over the night.
+- `parseOvernightBattery` reads them from the stored payload, using a 90-minute window around sleep.
+- A Body battery tile in the Overnight grid, in two columns: HRV / Resting HR, Sleep / Sleep timing, Body battery / VO₂max. It shows the wake level and a ▲/▼ overnight gain (neutral tone), or `level at wake` when the gain is unknown and `—` when there is no reading.
+
+**Gotchas:**
+
+- This is not `bodyBatteryCharged`; the tile reads the level readings.
+- A start level from before midnight comes from the previous day's payload.
+- Sparse readings can leave one side null (wake or gain).
+- Run `npm run project` over older dates to backfill the new columns.
+
 ## Sleep timing tile: duration as primary value
 
 **Added:**
