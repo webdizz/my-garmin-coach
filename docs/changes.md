@@ -3,6 +3,21 @@
 Per-ticket log of what landed, with gotchas. Newest first. Not required reading for every task:
 open the entry for the area you are touching.
 
+## GC-59: Today: sleep timing tile
+
+**Added:**
+
+- Overnight section on Today shows bedtime and wake time. Bedtime is compared with the usual bedtime, the median of the previous 7 nights.
+- The usual bedtime needs 4 nights with a start time. Below that the comparison is not shown.
+- The median is shared in `src/metrics/baselines.ts`.
+
+**Gotchas:**
+
+- Local-shifted ms are read with UTC getters. No zone is stored.
+- Rows projected before GC-59 show `—` until `npm run project` is re-run over those dates.
+- Minutes are counted from 12:00, so a bedtime after midnight sorts after an evening one.
+- The tone follows Garmin's BEHIND status, not the clock delta. The tile is display-only; the Plan ceiling is unchanged.
+
 ## GC-58: You screen: manageable Goal, Training slots removed
 
 **Changed:**
