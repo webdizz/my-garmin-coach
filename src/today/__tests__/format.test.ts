@@ -1,10 +1,12 @@
 import {
   deltaTone,
   formatBpm,
+  formatClock,
   formatDelta,
   formatHoursMinutes,
   formatMs,
   formatPercent,
+  minutesFromNoon,
 } from '../format';
 
 describe('today formatters', () => {
@@ -32,6 +34,19 @@ describe('today formatters', () => {
     expect(formatDelta(1, 'in 30 d')).toBe('▲ 1 in 30 d');
     expect(formatDelta(0.2, 'vs baseline')).toBe('no change vs baseline');
     expect(formatDelta(null, 'vs baseline')).toBe('');
+  });
+
+  it('formats a UTC instant as HH:MM, and a dash when there is no value', () => {
+    expect(formatClock(Date.UTC(2030, 2, 10, 23, 40))).toBe('23:40');
+    expect(formatClock(null)).toBe('—');
+  });
+
+  it('counts minutes of the clock from noon, wrapping past midnight', () => {
+    expect(minutesFromNoon(Date.UTC(2030, 2, 10, 12, 0))).toBe(0);
+    expect(minutesFromNoon(Date.UTC(2030, 2, 10, 23, 40))).toBe(700);
+    expect(minutesFromNoon(Date.UTC(2030, 2, 10, 0, 20))).toBe(740);
+    expect(minutesFromNoon(Date.UTC(2030, 2, 10, 0, 0))).toBe(720);
+    expect(minutesFromNoon(Date.UTC(2030, 2, 9, 23, 59))).toBe(719);
   });
 
   it('colours a change by whether it is good for that metric', () => {

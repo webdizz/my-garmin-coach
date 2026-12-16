@@ -25,6 +25,20 @@ export function formatHoursMinutes(seconds: number | null): string {
   return `${Math.floor(minutes / 60)}h${pad2(minutes % 60)}`;
 }
 
+/** Clock time as `HH:MM` from the UTC getters: `23:40`. `—` when there is no value. */
+export function formatClock(ms: number | null): string {
+  if (ms === null) return '—';
+  const d = new Date(ms);
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** Minutes of the clock time counted from 12:00, in `0..1439`: 12:00 is 0, 00:00 is 720. */
+export function minutesFromNoon(ms: number): number {
+  const d = new Date(ms);
+  const minutes = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return (((minutes - 720) % 1440) + 1440) % 1440;
+}
+
 /** Percent, rounded and unsigned: `6%`. */
 export function formatPercent(value: number): string {
   return `${Math.round(Math.abs(value))}%`;
