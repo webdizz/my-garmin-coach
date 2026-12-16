@@ -427,6 +427,15 @@ describe('parseOvernightBattery (GC-60)', () => {
     expect(r?.bodyBatteryAtSleep).toBe(12);
   });
 
+  it('skips negative sentinel and over-100 levels', () => {
+    const r = parseOvernightBattery(
+      sleep,
+      bb([END, -1], [END + 10 * MIN, 101], [END + 20 * MIN, 90]),
+      bb([START, -1])
+    );
+    expect(r).toEqual({ bodyBatteryAtSleep: null, bodyBatteryAtWake: 90 });
+  });
+
   it('a tie goes to the earlier reading', () => {
     const r = parseOvernightBattery(sleep, bb([START + 10 * MIN, 12]), bb([START - 10 * MIN, 5]));
     expect(r?.bodyBatteryAtSleep).toBe(5);

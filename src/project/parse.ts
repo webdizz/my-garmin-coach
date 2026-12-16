@@ -146,7 +146,9 @@ function batteryReadings(payload: unknown): Array<[number, number]> {
       typeof t === 'number' &&
       Number.isFinite(t) &&
       typeof level === 'number' &&
-      Number.isFinite(level)
+      Number.isFinite(level) &&
+      level >= 0 &&
+      level <= 100
     ) {
       out.push([t, level]);
     }

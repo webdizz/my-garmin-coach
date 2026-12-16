@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { INFORMATIONAL_NOTE } from '@/metrics/signals';
 import type { TodayState } from '@/today/state';
+import { TONE_TEXT } from '@/components/mock-ui';
 import { TodayBody } from '../today-body';
 
 // Synthetic data only. Hand-built states, so the render is tested without the database.
@@ -170,9 +171,22 @@ describe('TodayBody body battery tile', () => {
     expect(tile()).not.toHaveTextContent('+-5');
   });
 
-  it('says "level at wake" when the gain is unknown', () => {
+  it.each([
+    { wake: 80, gain: -5 },
+    { wake: 98, gain: 64 },
+  ])('keeps a neutral tone, no threshold colour, for %o', (battery) => {
+    render(<TodayBody state={withBattery(battery)} />);
+    const detail = tile().querySelectorAll('p')[2];
+    expect(detail).toHaveClass(TONE_TEXT.neutral);
+    expect(detail).not.toHaveClass(TONE_TEXT.ok);
+    expect(detail).not.toHaveClass(TONE_TEXT.warn);
+    expect(detail).not.toHaveClass(TONE_TEXT.bad);
+  });
+
+  it('shows a pending clock, not copy, when the gain is unknown', () => {
     render(<TodayBody state={withBattery({ wake: 98, gain: null })} />);
-    expect(tile()).toHaveTextContent('level at wake');
+    expect(screen.getByRole('img', { name: 'Overnight gain pending' })).toBeInTheDocument();
+    expect(tile()).not.toHaveTextContent('level at wake');
   });
 
   it('shows a dash and an empty-state line when there is no reading', () => {

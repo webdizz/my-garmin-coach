@@ -104,6 +104,29 @@ function inputBaseline(c: ReadinessComponent): string {
   return '';
 }
 
+/** Clock glyph for a value still waiting on its sleep-start reading. */
+function PendingClock() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label="Overnight gain pending"
+      className="mt-1 text-[var(--color-muted)]"
+    >
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M12 7v5l3 2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function Tile({
   label,
   value,
@@ -306,10 +329,15 @@ export function TodayBody({
             label="Body battery"
             value={tiles.battery.wake === null ? '—' : String(Math.round(tiles.battery.wake))}
             unit={tiles.battery.wake === null ? '' : 'at wake'}
+            extra={
+              tiles.battery.wake !== null && tiles.battery.gain === null ? (
+                <PendingClock />
+              ) : undefined
+            }
             detail={
               tiles.battery.wake === null
                 ? 'No body battery for last night yet'
-                : formatDelta(tiles.battery.gain, 'overnight') || 'level at wake'
+                : formatDelta(tiles.battery.gain, 'overnight')
             }
             tone="neutral"
           />
