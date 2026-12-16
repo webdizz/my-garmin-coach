@@ -103,6 +103,25 @@ describe('getTodayState', () => {
     expect(state.sync.state).toBe('error');
   });
 
+  it('battery tile: level at wake and overnight gain', async () => {
+    const db = await createTestDb();
+    await sleepNightRepo(db).upsert(ASOF, { bodyBatteryAtSleep: 34, bodyBatteryAtWake: 98 });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.battery).toEqual({ wake: 98, gain: 64 });
+  });
+
+  it('battery tile: wake level without a bedtime level has no gain', async () => {
+    const db = await createTestDb();
+    await sleepNightRepo(db).upsert(ASOF, { bodyBatteryAtWake: 98 });
+    const { tiles } = await getTodayState(db, { running: false, now: NOW });
+    expect(tiles.battery).toEqual({ wake: 98, gain: null });
+  });
+
+  it('battery tile: empty database gives null, not zero', async () => {
+    const { tiles } = await getTodayState(await createTestDb(), { running: false, now: NOW });
+    expect(tiles.battery).toEqual({ wake: null, gain: null });
+  });
+
   it('plain data: the state survives a JSON round trip unchanged', async () => {
     const db = await createTestDb();
     await seedHistory(db, 35);

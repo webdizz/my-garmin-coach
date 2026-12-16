@@ -10,6 +10,7 @@ import { baseline, median } from '../metrics/baselines';
 import { minutesFromNoon, type DeltaTone } from './format';
 import { getSyncStatus, type SyncStatus } from '../sync';
 import { localDay } from '../you/state';
+import type { SleepNightRow } from '../db/schema';
 
 /** VO₂max is stored only when Garmin's value changes, so the latest reading can be old. */
 const VO2_LOOKBACK_DAYS = 400;
@@ -40,6 +41,8 @@ export interface TodayState {
       date: string | null;
       delta30d: number | null;
     };
+    /** Body battery at wake, and the overnight gain (wake minus bedtime level). Null when missing. */
+    battery: { wake: number | null; gain: number | null };
     /** Wake and bedtime for the day, with bedtime against the usual (median) bedtime. Display only. */
     sleepTiming: {
       startMs: number | null;
@@ -89,6 +92,13 @@ function vo2Tile(
     date: latest?.date ?? null,
     delta30d: delta,
   };
+}
+
+/** Wake level and overnight gain. Gain is computed only when both levels are present. */
+function batteryTile(sleep: SleepNightRow | undefined): TodayState['tiles']['battery'] {
+  const atSleep = sleep?.bodyBatteryAtSleep ?? null;
+  const wake = sleep?.bodyBatteryAtWake ?? null;
+  return { wake, gain: atSleep !== null && wake !== null ? wake - atSleep : null };
 }
 
 /** Loads the Today screen. `running` is the live in-process sync flag. Reads typed tables only. */
@@ -159,6 +169,7 @@ export async function getTodayState(
       },
       rhr: { value: rhrValue, delta: vs(rhrValue, metrics.baselines.rhr) },
       vo2max: vo2Tile(vo2Rows, asOf),
+      battery: batteryTile(sleepToday),
       sleepTiming: {
         startMs,
         endMs: sleepToday?.sleepEndLocalMs ?? null,
