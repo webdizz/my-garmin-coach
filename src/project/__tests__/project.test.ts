@@ -64,6 +64,21 @@ describe('projectDays', () => {
     expect((await sleepNightRepo(db).get(DAY))?.alignmentStatus).toBe('ALIGNED');
   });
 
+  it('stores null local times but keeps sleepSeconds for an out-of-range timestamp (GC-59)', async () => {
+    const db = await createTestDb();
+    await seed(db, 'sleep', {
+      sleepTimeSeconds: 25200,
+      sleepStartTimestampLocal: -1,
+      sleepEndTimestampLocal: -1,
+    });
+    const result = await projectDays(db, [DAY]);
+    expect(result.skipped).toBe(0);
+    const row = await sleepNightRepo(db).get(DAY);
+    expect(row?.sleepSeconds).toBe(25200);
+    expect(row?.sleepStartLocalMs).toBeNull();
+    expect(row?.sleepEndLocalMs).toBeNull();
+  });
+
   it('leaves alignmentStatus null when the payload has no sleepAlignment (GC-51)', async () => {
     const db = await createTestDb();
     await seed(db, 'sleep', { sleepTimeSeconds: 25200 });

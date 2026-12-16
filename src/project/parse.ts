@@ -30,6 +30,17 @@ export interface SleepPatch {
   awakeSeconds: number | null;
   score: number | null;
   alignmentStatus: string | null;
+  sleepStartLocalMs: number | null;
+  sleepEndLocalMs: number | null;
+}
+
+/** Largest value a JS Date can hold (ECMA-262). Anything above is not a timestamp. */
+const MAX_EPOCH_MS = 8.64e15;
+
+/** A non-negative epoch-ms timestamp within the JS Date range, or null. Never throws. */
+function epochMs(value: unknown): number | null {
+  const v = num(value);
+  return v !== null && v >= 0 && v <= MAX_EPOCH_MS ? v : null;
 }
 
 export function parseSleep(payload: unknown): SleepPatch | null {
@@ -46,6 +57,8 @@ export function parseSleep(payload: unknown): SleepPatch | null {
     awakeSeconds: num(p.awakeSleepSeconds),
     score: num(overall?.value),
     alignmentStatus: str(asObject(p.sleepAlignment)?.status),
+    sleepStartLocalMs: epochMs(p.sleepStartTimestampLocal),
+    sleepEndLocalMs: epochMs(p.sleepEndTimestampLocal),
   };
 }
 

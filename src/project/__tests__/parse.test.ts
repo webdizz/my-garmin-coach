@@ -11,6 +11,7 @@ import {
   parseStress,
   parseVo2Max,
 } from '../parse';
+import { SLEEP_PAYLOAD_GC59 } from '../sleep-payload-gc59';
 
 // Synthetic payloads only. Shapes follow docs/garmin-api.md.
 
@@ -47,6 +48,41 @@ describe('parseSleep', () => {
       awakeSeconds: 600,
       score: 81,
       alignmentStatus: null,
+      sleepStartLocalMs: null,
+      sleepEndLocalMs: null,
+    });
+  });
+
+  it('maps sleep start and end local timestamps (GC-59)', () => {
+    expect(parseSleep(SLEEP_PAYLOAD_GC59)).toMatchObject({
+      sleepSeconds: SLEEP_PAYLOAD_GC59.sleepTimeSeconds,
+      sleepStartLocalMs: SLEEP_PAYLOAD_GC59.sleepStartTimestampLocal,
+      sleepEndLocalMs: SLEEP_PAYLOAD_GC59.sleepEndTimestampLocal,
+    });
+  });
+
+  it.each(['--', '23:40', -1, 1e300])('nulls a bad local timestamp %p (GC-59)', (bad) => {
+    expect(
+      parseSleep({
+        ...SLEEP_PAYLOAD_GC59,
+        sleepStartTimestampLocal: bad,
+        sleepEndTimestampLocal: bad,
+      })
+    ).toMatchObject({
+      sleepSeconds: SLEEP_PAYLOAD_GC59.sleepTimeSeconds,
+      sleepStartLocalMs: null,
+      sleepEndLocalMs: null,
+    });
+  });
+
+  it('nulls a missing local timestamp key (GC-59)', () => {
+    const payload: Record<string, unknown> = { ...SLEEP_PAYLOAD_GC59 };
+    delete payload.sleepStartTimestampLocal;
+    delete payload.sleepEndTimestampLocal;
+    expect(parseSleep(payload)).toMatchObject({
+      sleepSeconds: SLEEP_PAYLOAD_GC59.sleepTimeSeconds,
+      sleepStartLocalMs: null,
+      sleepEndLocalMs: null,
     });
   });
 
