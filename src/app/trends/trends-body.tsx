@@ -1,9 +1,8 @@
 import { connection } from 'next/server';
-import { Card, Section } from '@/components/mock-ui';
+import { Card } from '@/components/mock-ui';
 import { RangeControl } from '@/components/range-control';
 import { firstParam } from '@/lib/search-params';
 import { TrendChart } from '@/components/trend-chart';
-import { ACTIVITIES } from '@/mock/screens';
 import { loadHrvSeries } from '@/trends/load-hrv';
 import { loadRestingHrSeries } from '@/trends/load-resting-hr';
 import { loadTrainingLoadSeries } from '@/trends/load-training-load';
@@ -199,25 +198,6 @@ export async function TrendsBody({
           </p>
         )}
       </Card>
-
-      <Section title="Activities">
-        <Card className="px-3.5">
-          <ul className="divide-y divide-[var(--color-line)]">
-            {ACTIVITIES.map((a) => (
-              <li key={a.name} className="flex items-center gap-3 py-3">
-                <span aria-hidden="true" className="text-[20px]">
-                  {a.icon}
-                </span>
-                <div className="flex-1">
-                  <p className="text-[14px]">{a.name}</p>
-                  <p className="text-[12px] text-[var(--color-muted)]">{a.when}</p>
-                </div>
-                <p className="text-right text-[11px] text-[var(--color-dimmed)]">{a.stats}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </Section>
     </>
   );
 }

@@ -131,9 +131,12 @@ describe('Trends page', () => {
     expect(screen.getByRole('link', { name: '7D' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('lists the sample activities', async () => {
+  it('shows no activities section or sample activity rows', async () => {
     render(await TrendsBody({ searchParams: Promise.resolve({}) }));
-    expect(screen.getByText('Tempo intervals')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Activities' })).not.toBeInTheDocument();
+    for (const text of ['Easy run', 'Pool swim', 'Tempo intervals', 'Ride']) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    }
   });
 
   it('shows coverage from stored rows for a fully seeded 30-day window', async () => {
