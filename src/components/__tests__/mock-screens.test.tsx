@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { render, screen } from '@testing-library/react';
 import { BarChart } from '../mock-charts';
-import { Card, SampleNote, ScreenHeader, Section, Tag, TONE_TEXT } from '../mock-ui';
+import { Card, ScreenHeader, Section, Tag, TONE_TEXT } from '../mock-ui';
 
 describe('mock chart components', () => {
   it('renders the bar chart with highlighted and empty bars', () => {
@@ -14,20 +14,18 @@ describe('mock chart components', () => {
 });
 
 describe('mock ui chrome', () => {
-  it('renders sections, cards, tags, headers and notes', () => {
+  it('renders sections, cards, tags and headers', () => {
     render(
       <>
         <ScreenHeader kicker="kick" title="Head" tag={<Tag tone="warn">TAG</Tag>} />
         <Section title="Sec">
           <Card className="extra">body</Card>
         </Section>
-        <SampleNote />
       </>
     );
     expect(screen.getByRole('heading', { name: 'Head' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sec' })).toBeInTheDocument();
     expect(screen.getByText('TAG')).toBeInTheDocument();
-    expect(screen.getByText(/Sample data/)).toBeInTheDocument();
     expect(TONE_TEXT.bad).toContain('bad');
   });
 });

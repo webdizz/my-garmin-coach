@@ -50,15 +50,6 @@ export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
-/** Marks a screen as mock content, so nobody mistakes it for real Garmin data. */
-export function SampleNote() {
-  return (
-    <p className="text-center text-[11px] text-[var(--color-dimmed)]">
-      Sample data · not from Garmin yet
-    </p>
-  );
-}
-
 export function ScreenHeader({
   kicker,
   title,

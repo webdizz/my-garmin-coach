@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Screen, ScreenHeader, SampleNote } from '@/components/mock-ui';
+import { Screen, ScreenHeader } from '@/components/mock-ui';
 import { TrendsBody } from './trends-body';
 
 export const metadata = { title: 'Trends · Baseline' };
@@ -16,7 +16,6 @@ export default function TrendsPage({
       <Suspense fallback={null}>
         <TrendsBody searchParams={searchParams} />
       </Suspense>
-      <SampleNote />
     </Screen>
   );
 }
