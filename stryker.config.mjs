@@ -44,7 +44,7 @@ const config = {
   ],
   reporters: ['clear-text', 'progress', 'html'],
   htmlReporter: { fileName: 'reports/mutation/index.html' },
-  thresholds: { high: 80, low: 60, break: 82.5 },
+  thresholds: { high: 80, low: 60, break: 95 },
   concurrency,
   incremental: true,
   incrementalFile: '.stryker-cache/incremental.json',

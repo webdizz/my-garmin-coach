@@ -26,7 +26,7 @@ Read `docs/` before making decisions.
 ## Definition of done
 
 `npm run verify` is the one contract. It runs: format:check, lint, typecheck, test:ci (coverage thresholds),
-knip, arch (dependency-cruiser), db:check (Drizzle drift), secrets (gitleaks) and mutation (Stryker, break at 82.5%).
+knip, arch (dependency-cruiser), db:check (Drizzle drift), secrets (gitleaks) and mutation (Stryker, break at 95%).
 Mutation is slow on purpose: it measures test quality, not just coverage.
 
 **Must pass before claiming done.** Run it and report the result. Do not claim done on a partial run.
